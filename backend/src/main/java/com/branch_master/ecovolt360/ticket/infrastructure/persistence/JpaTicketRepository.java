@@ -1,9 +1,14 @@
 package com.branch_master.ecovolt360.ticket.infrastructure.persistence;
 
+import com.branch_master.ecovolt360.ticket.application.dto.MetricsDTO;
 import com.branch_master.ecovolt360.ticket.domain.entity.Ticket;
+import com.branch_master.ecovolt360.ticket.domain.entity.TicketCategory;
+import com.branch_master.ecovolt360.ticket.domain.entity.TicketStatus;
 import com.branch_master.ecovolt360.ticket.domain.repository.TicketRepository;
 import org.springframework.stereotype.Repository;
 
+import java.time.ZonedDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,6 +27,11 @@ public class JpaTicketRepository implements TicketRepository {
     }
 
     @Override
+    public List<Ticket> findAll() {
+        return repository.findAll();
+    }
+
+    @Override
     public Optional<Ticket> findById(UUID ticketId) {
         return repository.findById(ticketId);
     }
@@ -29,5 +39,68 @@ public class JpaTicketRepository implements TicketRepository {
     @Override
     public Optional<Ticket> findByIdAndCustomerId(UUID ticketId, UUID customerId) {
         return repository.findByIdAndCustomerId(ticketId, customerId);
+    }
+
+    @Override
+    public Optional<Ticket> findByIdAndSupportId(UUID ticketId, UUID supportId) {
+        return repository.findByIdAndSupportId(ticketId, supportId);
+    }
+
+    @Override
+    public List<Ticket> findByCustomerId(UUID customerId) {
+        return repository.findByCustomerIdOrderByCreatedAtDesc(customerId);
+    }
+
+    @Override
+    public List<Ticket> findBySupportId(UUID supportId) {
+        return repository.findBySupportIdOrderByCreatedAtDesc(supportId);
+    }
+
+    @Override
+    public int updateEvaluation(UUID ticketId, UUID customerId, Integer evaluation, String comment, ZonedDateTime updatedAt) {
+        return repository.updateEvaluationAndComment(ticketId, customerId, evaluation, comment, updatedAt);
+    }
+
+    @Override
+    public int updateStatus(UUID ticketId, TicketStatus status, ZonedDateTime updatedAt, UUID supportId) {
+        return repository.updateStatus(ticketId, status, updatedAt, supportId);
+    }
+
+    @Override
+    public int resumeAfterCustomerReply(UUID ticketId, UUID customerId, ZonedDateTime updatedAt) {
+        return repository.resumeAfterCustomerReply(ticketId, customerId, updatedAt);
+    }
+
+    @Override
+    public int assign(UUID ticketId, UUID supportId, TicketCategory category, ZonedDateTime updatedAt) {
+        return repository.assign(
+                ticketId,
+                supportId,
+                category,
+                updatedAt,
+                TicketStatus.RESOLVED,
+                TicketStatus.CLOSED
+        );
+    }
+
+    @Override
+    public int touchUpdatedAt(UUID ticketId, UUID supportId, ZonedDateTime updatedAt) {
+        return repository.touchUpdatedAt(
+                ticketId,
+                supportId,
+                updatedAt,
+                TicketStatus.RESOLVED,
+                TicketStatus.CLOSED
+        );
+    }
+
+    @Override
+    public int updateCategory(UUID ticketId, TicketCategory category, ZonedDateTime updatedAt) {
+        return repository.updateCategory(ticketId, category, updatedAt);
+    }
+
+    @Override
+    public MetricsDTO findMetricsBySupportId(UUID supportId) {
+        return repository.findMetricsBySupportId(supportId);
     }
 }

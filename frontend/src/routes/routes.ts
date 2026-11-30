@@ -1,10 +1,59 @@
 export const paths = {
-  login: "/",
-  panel: "/painel",
+  landing: "/",
+  login: "/login",
   registration: "/cadastro",
+  faq: "/faq",
+  customer: {
+    home: "/cliente",
+    tickets: "/cliente/chamados",
+  },
+  support: {
+    home: "/suporte",
+    tickets: "/suporte/chamados",
+    score: "/suporte/avaliacao",
+  },
+  manager: {
+    home: "/gerente",
+    tickets: "/gerente/chamados",
+  },
 } as const;
 
-export type UserRole = "CUSTOMER" | "SUPPORT";
+export type UserRole = "CUSTOMER" | "SUPPORT" | "MANAGER";
+
+const homePaths: Record<UserRole, string> = {
+  CUSTOMER: paths.customer.home,
+  SUPPORT: paths.support.home,
+  MANAGER: paths.manager.home,
+};
+
+export function isUserRole(value: string): value is UserRole {
+  return value === "CUSTOMER" || value === "SUPPORT" || value === "MANAGER";
+}
+
+export function homePath(role: UserRole) {
+  return homePaths[role];
+}
+
+export const expiredSessionSearch = {
+  key: "sessao",
+  value: "expirada",
+} as const;
+
+export type SessionEndReason = "expirada" | "inatividade" | "ausente";
+
+export function isSessionEndReason(
+  value: string | null,
+): value is SessionEndReason {
+  return value === "expirada" || value === "inatividade" || value === "ausente";
+}
+
+export function sessionEndedLoginPath(reason: SessionEndReason) {
+  return `${paths.login}?${expiredSessionSearch.key}=${reason}`;
+}
+
+export function expiredSessionLoginPath() {
+  return sessionEndedLoginPath(expiredSessionSearch.value);
+}
 
 export type Session = {
   role: UserRole;
@@ -18,6 +67,10 @@ export function saveSession(session: Session) {
   sessionStorage.setItem(sessionKey, JSON.stringify(session));
 }
 
+export function clearSession() {
+  sessionStorage.removeItem(sessionKey);
+}
+
 export function loadSession(): Session | null {
   const raw = sessionStorage.getItem(sessionKey);
   if (!raw) {
@@ -26,7 +79,7 @@ export function loadSession(): Session | null {
 
   try {
     const parsed = JSON.parse(raw) as Session;
-    if (parsed.role !== "CUSTOMER" && parsed.role !== "SUPPORT") {
+    if (!isUserRole(parsed.role)) {
       return null;
     }
     return parsed;

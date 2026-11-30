@@ -2,10 +2,11 @@ import { Box, Portal, Select, createListCollection } from "@chakra-ui/react";
 import { FiSearch } from "react-icons/fi";
 import SupportTicketList from "./SupportTicketList";
 import SupportTicketModal from "./SupportTicketModal/SupportTicketModal";
-import { supportTicketsMock } from "./supportTicket.mock";
-import type { RequestContext } from "../../models/request";
+import { useCustomerTickets } from "../../api/tickets";
+import type { CustomerTicket } from "../../api/tickets";
 import "./SupportTicket.css";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import TicketDetailsModal from "../../components/TicketDetailsModal/TicketDetailsModal";
 
 const categoryCollection = createListCollection({
   items: [
@@ -23,15 +24,19 @@ const categoryCollection = createListCollection({
   ],
 });
 
-type SupportTicketProps = {
-  requestContext: RequestContext;
-};
-
-function SupportTicket({ requestContext }: SupportTicketProps) {
+function SupportTicket() {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchFilter, setSearchFilter] = useState<string>("");
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
-  const ticketResolvedCount = supportTicketsMock.filter(
+  const [selectedTicket, setSelectedTicket] = useState<CustomerTicket | null>(null);
+  const {
+    tickets,
+    error,
+    loading,
+    markTicketEvaluated,
+    updateTicket,
+  } = useCustomerTickets();
+  const ticketResolvedCount = tickets.filter(
     (ticket) => ticket.status === "resolved",
   ).length;
 
@@ -47,9 +52,32 @@ function SupportTicket({ requestContext }: SupportTicketProps) {
   const onOpenModal = (): void => {
     setIsModalOpen(true);
   };
+  const onCloseDetailsModal = (): void => {
+    setSelectedTicket(null);
+  };
+  const onTicketUpdated = (updatedTicket: CustomerTicket): void => {
+    updateTicket(updatedTicket);
+    setSelectedTicket(updatedTicket);
+  };
+
+  useEffect(() => {
+      if (isModalOpen || selectedTicket !== null) {
+        document.body.classList.add("modal-open");
+      } else {
+        document.body.classList.remove("modal-open");
+      }
+    }, [isModalOpen, selectedTicket])
 
   return (
     <Box className="support-ticket-page">
+        {(selectedTicket !== null || isModalOpen) && (
+          <div className="modal-backdrop" onClick={onCloseDetailsModal} />
+      )}
+        <TicketDetailsModal
+          ticket={selectedTicket}
+          onClose={onCloseDetailsModal}
+          onTicketUpdated={onTicketUpdated}
+        />
       <Box className="support-ticket-page__header">
         <h1 className="support-ticket-page__title">Meus chamados de suporte</h1>
         <span className="support-ticket-page__subtitle">
@@ -104,15 +132,16 @@ function SupportTicket({ requestContext }: SupportTicketProps) {
           </button>
         </Box>
       </Box>
-      <SupportTicketModal
-        isOpen={isModalOpen}
-        onClose={onCloseModal}
-        requestContext={requestContext}
-      />
+      <SupportTicketModal isOpen={isModalOpen} onClose={onCloseModal} />
 
       <SupportTicketList
+        tickets={tickets}
         ticketCategoryFilter={selectedCategory}
         searchFilter={searchFilter}
+        error={error}
+        loading={loading}
+        onTicketEvaluated={markTicketEvaluated}
+        setSelectedTicket={setSelectedTicket}
       />
     </Box>
   );

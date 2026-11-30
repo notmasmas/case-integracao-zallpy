@@ -10,24 +10,25 @@ import jakarta.validation.constraints.Size;
 
 public record UserBodyDTO (
 
-        @NotBlank
-        @Size(max=100)
+        @NotBlank(message = "Campo obrigatório.")
+        @Size(max=100, message = "O nome deve ter no máximo 100 caracteres.")
         String name,
 
-        @NotBlank
-        @Email
-        @Size(max=30)
+        @NotBlank(message = "Campo obrigatório.")
+        @Email(message = "Informe um e-mail válido.")
+        @Size(max=30, message = "O e-mail deve ter no máximo 30 caracteres.")
         String email,
 
-        @NotBlank
-        @Size(max=100)
+        @NotBlank(message = "Campo obrigatório.")
+        @Size(min = 8, max = 25, message = "A senha deve ter entre 8 e 25 caracteres.")
+        @Pattern(regexp = "^(?=.*\\p{L})(?=.*\\d).+$", message = "A senha deve conter letras e números.")
         String password,
 
-        @NotBlank
-        @Pattern(regexp = "\\d{11}")
-        String cpf,
+        @NotBlank(message = "Campo obrigatório.")
+        @Pattern(regexp = "^(\\d{11}|\\d{14})$", message = "O CPF/CNPJ deve conter 11 ou 14 dígitos numéricos.")
+        String fiscalId,
 
-        @NotNull
+        @NotNull(message = "Campo obrigatório.")
         @Valid
         AddressBodyDTO address) {
 }
