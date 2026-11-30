@@ -14,6 +14,7 @@ import SupportPanelHome from "./pages/SupportPanelHome/SupportPanelHome";
 import CustomerPanelHome from "./pages/CustomerPanelHome/CustomerPanelHome";
 import TicketsQueue from "./pages/TicketsQueue/TicketsQueue";
 import SupportScorePage from "./pages/SupportScorePage/SupportScorePage";
+import ManagerPanelHome from "./pages/ManagerPanelHome/ManagerPanelHome";
 import FaqRoute from "./routes/FaqRoute";
 import PanelFaqPage from "./pages/PanelFaqPage/PanelFaqPage";
 
@@ -58,6 +59,18 @@ function App() {
                 <Route
                   path={paths.support.score}
                   element={<SupportScorePage />}
+                />
+              </Route>
+            </Route>
+            <Route element={<RequireRole role="MANAGER" />}>
+              <Route element={<PanelBase />}>
+                <Route
+                  path={paths.manager.home}
+                  element={<ManagerPanelHome />}
+                />
+                <Route
+                  path={paths.manager.tickets}
+                  element={<ManagerPanelHome />}
                 />
               </Route>
             </Route>
