@@ -43,7 +43,12 @@ There are two `User` entities mapping the same `users` table: `auth.domain.entit
 
 ### Database
 
-- Schema is owned by Flyway migrations in `src/main/resources/db/migration` (`V<n>__description.sql`); Hibernate only validates (`ddl-auto=validate`), so every entity change needs a new migration. Never edit an applied migration — add the next version. Seed/demo data (users, tickets) is also inserted via migrations.
+- Schema is owned by Flyway migrations in `src/main/resources/db/migration` (`V<n>__description.sql`); Hibernate only validates (`ddl-auto=validate`), so every entity change needs a new migration. Never edit an applied migration — add the next version. Seed/demo data (users, tickets, solar demo projects) is also inserted via migrations.
+
+### Energy readings (PVGIS)
+
+- Feature `energy`: `energy_readings` (hourly generation per project, UTC, unique `(project_id, read_at)`) is filled by `PvgisImportRunner`, an on-demand `ApplicationRunner` that only exists in profile `demo` and runs with `app.pvgis-import.enabled=true`. There is no HTTP endpoint for it. Settings live under `app.pvgis.*` / `app.pvgis-import.*` (see `PvgisProperties`, root README).
+- Writes use `INSERT ... ON CONFLICT DO NOTHING`, one transaction per project, and the PVGIS call happens before any write. Tests never call the real PVGIS (local `HttpServer` + `src/test/resources/pvgis`).
 
 ## Workflow
 

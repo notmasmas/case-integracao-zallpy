@@ -19,6 +19,7 @@ Este repositório refere-se ao desenvolvimento do **Portal do Cliente** para o p
  - [Escolha de fatia](#escolha-de-fatia)
  - [Tech Stack](#tech-stack)
  - [Instalação](#instalação)
+ - [Leituras simuladas de geração (PVGIS)](#leituras-simuladas-de-geração-pvgis)
  - [Iniciar uma tarefa](#iniciar-uma-tarefa)
  - [Equipe](#equipe)
 
@@ -71,6 +72,49 @@ Este repositório refere-se ao desenvolvimento do **Portal do Cliente** para o p
 ```bash
   cd backend
   ./mvnw spring-boot:run
+```
+
+## Leituras simuladas de geração (PVGIS)
+
+Enquanto não há integração com os inversores, a geração dos projetos de demonstração é simulada pelo [PVGIS](https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis_en), serviço gratuito da Comissão Europeia, sem cadastro e sem chave. Ao reutilizar os dados, cite a fonte: **PVGIS, Comissão Europeia (JRC)**. A importação grava a série horária no PostgreSQL (`energy_readings`) e a API de indicadores lê só do banco.
+
+A importação roda sob demanda, por linha de comando, e **não tem endpoint HTTP**. Ela só existe no perfil `demo` e só roda com `app.pvgis-import.enabled=true`.
+
+```bash
+cd backend
+./mvnw spring-boot:run -Dspring-boot.run.profiles=demo -Dspring-boot.run.arguments=--app.pvgis-import.enabled=true
+```
+
+No Windows (PowerShell), use `.\mvnw.cmd` e aspas em cada `-D`. No IntelliJ, copie a configuração do `Ecovolt360Application`, marque o perfil `demo` e passe `--app.pvgis-import.enabled=true` nos argumentos do programa.
+
+- **Pré-requisitos:** banco migrado (V20 a V22, aplicadas ao subir o backend) e saída de rede para `re.jrc.ec.europa.eu`.
+- **O que importa:** os projetos de `app.pvgis-import.project-ids` (os 3 projetos de demonstração) que ainda não têm leituras. O "Projeto recém-instalado" fica fora de propósito, para testar o estado "sem dados".
+- **Reexecutar não duplica:** projetos já importados são ignorados. Para completar um projeto (por exemplo, incluir um ano novo em `PVGIS_TARGET_YEARS`), passe `--app.pvgis-import.project-id=<uuid>`: ele é importado de novo e só as leituras que faltam são gravadas.
+- **Falhas:** se o PVGIS recusar ou ficar indisponível, o erro aparece no log, nenhuma leitura parcial do projeto é gravada e o processo termina com código 1. Uma falha não impede os demais projetos.
+- **Ano de referência:** o PVGIS devolve uma série histórica (2023). Ela é deslocada para os anos de `PVGIS_TARGET_YEARS` (padrão 2026 e 2027), mantendo mês, dia e hora em UTC. O 29/fev só é gravado em ano bissexto.
+
+| Variável (opcional) | Padrão | Para quê |
+|---|---|---|
+| `PVGIS_BASE_URL` | `https://re.jrc.ec.europa.eu/api/v5_3/seriescalc` | Endpoint e versão do PVGIS |
+| `PVGIS_REFERENCE_YEAR` | `2023` | Ano buscado no PVGIS |
+| `PVGIS_TARGET_YEARS` | `2026,2027` | Anos gravados no banco |
+| `PVGIS_MAX_ATTEMPTS` | `4` | Tentativas por chamada |
+| `PVGIS_INITIAL_BACKOFF` | `2s` | Primeira espera; dobra a cada tentativa |
+| `PVGIS_CONNECT_TIMEOUT` / `PVGIS_READ_TIMEOUT` | `5s` / `60s` | Tempos limite |
+| `PVGIS_IMPORT_ENABLED` | `false` | Liga a importação |
+| `PVGIS_IMPORT_PROJECT_IDS` | os 3 projetos-demo | Projetos importados por padrão |
+| `PVGIS_IMPORT_EXIT_AFTER_RUN` | `true` | Encerra o processo ao terminar |
+
+Conferência de sanidade da primeira importação (esperado: nenhuma geração entre 22h e 4h de São Paulo e algo próximo de 1.300 a 1.500 kWh por kWp ao ano no Sul do Brasil):
+
+```sql
+SELECT count(*) AS leituras_noturnas_com_geracao FROM energy_readings
+WHERE power_kw > 0 AND extract(hour FROM read_at AT TIME ZONE 'America/Sao_Paulo') IN (22, 23, 0, 1, 2, 3, 4);
+
+SELECT p.name, extract(year FROM r.read_at AT TIME ZONE 'UTC')::int AS ano, count(*) AS leituras,
+       round(sum(r.energy_kwh)) AS kwh_ano, round(sum(r.energy_kwh) / p.installed_power_kwp) AS kwh_por_kwp
+FROM energy_readings r JOIN projects p ON p.id = r.project_id
+GROUP BY p.name, p.installed_power_kwp, 2 ORDER BY p.name, ano;
 ```
 
 ## Iniciar uma tarefa
