@@ -47,6 +47,9 @@ Com `spring.flyway.enabled=false` ainda é necessário **JDBC** para subir o con
 
 - [Ecovolt360ApplicationTests.md](Ecovolt360ApplicationTests.md)
 - [JpaUserRepositoryIntegrationTest.md](JpaUserRepositoryIntegrationTest.md)
+- [JdbcEnergyReadingRepositoryIntegrationTest.md](JdbcEnergyReadingRepositoryIntegrationTest.md)
+- [JdbcSolarSystemRepositoryIntegrationTest.md](JdbcSolarSystemRepositoryIntegrationTest.md) (exige a V22 aplicada)
+- [EnergyConfigurationIntegrationTest.md](EnergyConfigurationIntegrationTest.md)
 
 Na raiz do repositório: `docker compose up`.
 
@@ -96,3 +99,15 @@ Execute `npm run test:registration` em `frontend/`. Os testes de
 - `formats a CPF while typing and switches to CNPJ after the eleventh digit`: digitação de CPF e mudança para CNPJ.
 - `returns to the CPF mask when deleting from a CNPJ`: backspace de 14 para 11 dígitos.
 - `rejects 12 or 13 digits while accepting 11 or 14`: validação dos comprimentos permitidos.
+
+### Energy (SCRUM-182, leituras do PVGIS)
+
+| Documento | Classe de teste |
+|-----------|-----------------|
+| [PvgisImportServiceTest.md](PvgisImportServiceTest.md) | Conversão, deslocamento de ano, idempotência e falhas |
+| [PvgisHttpClientTest.md](PvgisHttpClientTest.md) | Retry, espera crescente e tempo limite (servidor HTTP local) |
+| [PvgisSeriesProviderTest.md](PvgisSeriesProviderTest.md) | Parâmetros do `seriescalc` e leitura da série |
+| [PvgisImportRunnerTest.md](PvgisImportRunnerTest.md) | Importação sob demanda e perfil `demo` |
+| [JdbcEnergyReadingRepositoryIntegrationTest.md](JdbcEnergyReadingRepositoryIntegrationTest.md) | `energy_readings` + PostgreSQL |
+| [JdbcSolarSystemRepositoryIntegrationTest.md](JdbcSolarSystemRepositoryIntegrationTest.md) | Projetos-demo + PostgreSQL |
+| [EnergyConfigurationIntegrationTest.md](EnergyConfigurationIntegrationTest.md) | Propriedades e perfil |
