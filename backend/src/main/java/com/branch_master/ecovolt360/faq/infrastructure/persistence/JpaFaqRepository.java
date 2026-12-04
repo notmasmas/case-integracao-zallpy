@@ -19,6 +19,10 @@ public class JpaFaqRepository implements FaqRepository {
 
     @Override
     public List<Faq> findAll(){
-        return repository.findAllByOrderByCategoryAscTitleAsc();
+        try {
+            return repository.findAllByOrderByCategoryAscTitleAsc();
+        } catch (DataAccessException | TransactionException exception) {
+            throw new FaqUnavailableException(exception);
+        }
     }
 }
