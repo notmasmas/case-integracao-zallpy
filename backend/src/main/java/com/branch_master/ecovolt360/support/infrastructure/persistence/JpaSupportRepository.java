@@ -4,6 +4,7 @@ import com.branch_master.ecovolt360.support.domain.entity.Support;
 import com.branch_master.ecovolt360.support.domain.repository.SupportRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -14,6 +15,11 @@ public class JpaSupportRepository implements SupportRepository {
 
     public JpaSupportRepository(SpringDataSupportRepository repository) {
         this.repository = repository;
+    }
+
+    @Override
+    public List<Support> findAll() {
+        return repository.findAll();
     }
 
     @Override
