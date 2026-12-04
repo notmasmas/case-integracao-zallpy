@@ -1,6 +1,7 @@
 package com.branch_master.ecovolt360.ticket.domain.repository;
 
 import com.branch_master.ecovolt360.ticket.application.dto.MetricsDTO;
+import com.branch_master.ecovolt360.ticket.application.dto.TicketFilter;
 import com.branch_master.ecovolt360.ticket.domain.entity.Ticket;
 import com.branch_master.ecovolt360.ticket.domain.entity.TicketCategory;
 import com.branch_master.ecovolt360.ticket.domain.entity.TicketStatus;
@@ -14,6 +15,7 @@ public interface TicketRepository {
     Ticket save(Ticket ticket);
     Optional<Ticket> findById(UUID ticketId);
     List<Ticket> findAll();
+    List<Ticket> findByFilter(TicketFilter filter);
     Optional<Ticket> findByIdAndCustomerId(UUID ticketId, UUID customerId);
     Optional<Ticket> findByIdAndSupportId(UUID ticketId, UUID supportId);
     List<Ticket> findByCustomerId(UUID customerId);
