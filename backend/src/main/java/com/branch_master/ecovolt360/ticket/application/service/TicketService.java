@@ -25,10 +25,15 @@ import com.branch_master.ecovolt360.ticket.domain.repository.TicketRepository;
 import jakarta.validation.Valid;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.text.Collator;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -103,6 +108,48 @@ public class TicketService {
         Ticket ticket = ticketRepository.findById(ticketId)
                 .orElseThrow(TicketNotFoundException::new);
         return pageMessages(messageRepository.findByTicketId(ticket.getId()), page);
+    }
+
+    @Transactional(readOnly = true)
+    public List<TicketSummaryDTO> listManagerTickets(TicketFilter filter) {
+        List<Ticket> tickets = ticketRepository.findByFilter(filter);
+        if (tickets.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, String> supportNames = supportNamesById();
+        return tickets.stream()
+                .map(ticket -> new TicketSummaryDTO(
+                        ticket,
+                        ticket.getSupportId() == null ? null : supportNames.get(ticket.getSupportId())
+                ))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public TicketDetailsDTO getManagerTicket(UUID ticketId, int page) {
+        Ticket ticket = ticketRepository.findById(ticketId)
+                .orElseThrow(TicketNotFoundException::new);
+        MessagePageDTO messagePage = pageMessages(messageRepository.findByTicketId(ticket.getId()), page);
+        return new TicketDetailsDTO(
+                ticket,
+                nullableSupportName(ticket),
+                messagePage.messages(),
+                messagePage.page(),
+                messagePage.totalPages(),
+                messagePage.totalMessages()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public TicketFilterOptionsDTO listFilterOptions() {
+        Collator collator = Collator.getInstance(Locale.of("pt", "BR"));
+        collator.setStrength(Collator.PRIMARY);
+
+        List<SupportOptionDTO> supports = supportNamesById().entrySet().stream()
+                .map(entry -> new SupportOptionDTO(entry.getKey(), entry.getValue()))
+                .sorted(Comparator.comparing(SupportOptionDTO::name, Comparator.nullsLast(collator)))
+                .toList();
+        return new TicketFilterOptionsDTO(List.of(TicketStatus.values()), supports);
     }
 
     @Transactional
@@ -219,6 +266,38 @@ public class TicketService {
                 .filter(users -> !users.isEmpty())
                 .map(users -> users.getFirst().getName())
                 .orElse("");
+    }
+
+    // Rotas do gerente: sem responsável (ou suporte sem usuário) vira null, não "" (D1).
+    private String nullableSupportName(Ticket ticket) {
+        if (ticket.getSupportId() == null) {
+            return null;
+        }
+        return supportRepository.findById(ticket.getSupportId())
+                .map(support -> userRepository.findByIdIn(List.of(support.getUserId())))
+                .filter(users -> !users.isEmpty())
+                .map(users -> users.getFirst().getName())
+                .orElse(null);
+    }
+
+    // Nome de todos os suportes em duas consultas (D11). Suporte sem usuário fica com valor null (A2).
+    private Map<UUID, String> supportNamesById() {
+        List<Support> supports = supportRepository.findAll();
+        Map<UUID, String> namesBySupportId = new HashMap<>();
+        if (supports.isEmpty()) {
+            return namesBySupportId;
+        }
+        List<UUID> userIds = supports.stream()
+                .map(Support::getUserId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<UUID, String> namesByUserId = new HashMap<>();
+        if (!userIds.isEmpty()) {
+            userRepository.findByIdIn(userIds).forEach(user -> namesByUserId.put(user.getId(), user.getName()));
+        }
+        supports.forEach(support -> namesBySupportId.put(support.getId(), namesByUserId.get(support.getUserId())));
+        return namesBySupportId;
     }
 
     private Ticket findCustomerTicket(UUID ticketId, UUID customerId) {

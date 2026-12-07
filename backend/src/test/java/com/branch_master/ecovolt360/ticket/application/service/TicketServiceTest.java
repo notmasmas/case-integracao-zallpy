@@ -15,7 +15,10 @@ import com.branch_master.ecovolt360.ticket.application.dto.TicketBodyCategoryDTO
 import com.branch_master.ecovolt360.ticket.application.dto.TicketBodyDTO;
 import com.branch_master.ecovolt360.ticket.application.dto.TicketBodyEvaluateDTO;
 import com.branch_master.ecovolt360.ticket.application.dto.TicketBodyStatusDTO;
+import com.branch_master.ecovolt360.ticket.application.dto.SupportOptionDTO;
 import com.branch_master.ecovolt360.ticket.application.dto.TicketDetailsDTO;
+import com.branch_master.ecovolt360.ticket.application.dto.TicketFilter;
+import com.branch_master.ecovolt360.ticket.application.dto.TicketFilterOptionsDTO;
 import com.branch_master.ecovolt360.ticket.application.dto.TicketSummaryDTO;
 import com.branch_master.ecovolt360.ticket.application.exception.TicketAlreadyClosedException;
 import com.branch_master.ecovolt360.ticket.application.exception.TicketAlreadyEvaluatedException;
@@ -45,6 +48,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -532,6 +540,166 @@ class TicketServiceTest {
                 TicketNotFoundException.class,
                 () -> ticketService.updateCategory(ticketId, new TicketBodyCategoryDTO(TicketCategory.ACCESS))
         );
+    }
+
+    @Test
+    void shouldListManagerTicketsWithNullSupportWhenUnassigned() {
+        Ticket ticket = ticketForCustomer(UUID.randomUUID(), "Sem responsavel");
+        ticket.setId(UUID.randomUUID());
+        TicketFilter filter = new TicketFilter(null, null, true);
+        when(ticketRepository.findByFilter(filter)).thenReturn(List.of(ticket));
+        when(supportRepository.findAll()).thenReturn(List.of());
+
+        List<TicketSummaryDTO> result = ticketService.listManagerTickets(filter);
+
+        assertEquals(1, result.size());
+        assertNull(result.getFirst().supportId());
+        assertNull(result.getFirst().supportName());
+        assertNull(result.getFirst().category());
+    }
+
+    @Test
+    void shouldResolveManagerTicketSupportNamesInBatch() {
+        Support ana = supportWithId(UUID.randomUUID(), UUID.randomUUID());
+        Support bruno = supportWithId(UUID.randomUUID(), UUID.randomUUID());
+        Ticket first = ticketWithSupport("Primeiro", ana.getId());
+        Ticket second = ticketWithSupport("Segundo", bruno.getId());
+        Ticket third = ticketWithSupport("Terceiro", ana.getId());
+        TicketFilter filter = new TicketFilter(null, null, false);
+        when(ticketRepository.findByFilter(filter)).thenReturn(List.of(first, second, third));
+        when(supportRepository.findAll()).thenReturn(List.of(ana, bruno));
+        List<User> users = List.of(
+                namedUser(ana.getUserId(), "Ana Souza"),
+                namedUser(bruno.getUserId(), "Bruno Lima")
+        );
+        when(userRepository.findByIdIn(any())).thenReturn(users);
+
+        List<TicketSummaryDTO> result = ticketService.listManagerTickets(filter);
+
+        assertEquals(List.of("Ana Souza", "Bruno Lima", "Ana Souza"),
+                result.stream().map(TicketSummaryDTO::supportName).toList());
+        verify(userRepository, times(1)).findByIdIn(any());
+        verify(supportRepository, never()).findById(any());
+    }
+
+    @Test
+    void shouldListManagerTicketsWhenSupportHasNoUser() {
+        Support orphan = supportWithId(UUID.randomUUID(), UUID.randomUUID());
+        Ticket ticket = ticketWithSupport("Suporte sem usuario", orphan.getId());
+        TicketFilter filter = new TicketFilter(null, orphan.getId(), false);
+        when(ticketRepository.findByFilter(filter)).thenReturn(List.of(ticket));
+        when(supportRepository.findAll()).thenReturn(List.of(orphan));
+        when(userRepository.findByIdIn(any())).thenReturn(List.of());
+
+        List<TicketSummaryDTO> result = ticketService.listManagerTickets(filter);
+
+        assertEquals(orphan.getId(), result.getFirst().supportId());
+        assertNull(result.getFirst().supportName());
+    }
+
+    @Test
+    void shouldGetManagerTicketWithoutCheckingOwner() {
+        UUID ticketId = UUID.randomUUID();
+        UUID senderUserId = UUID.randomUUID();
+        Ticket ticket = ticketForCustomer(UUID.randomUUID(), "De qualquer cliente");
+        ticket.setId(ticketId);
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+        when(messageRepository.findByTicketId(ticketId)).thenReturn(fiveMessages(ticketId, senderUserId));
+        User sender = mock(User.class);
+        when(sender.getId()).thenReturn(senderUserId);
+        when(sender.getRole()).thenReturn(Role.CUSTOMER);
+        when(userRepository.findByIdIn(any())).thenReturn(List.of(sender));
+
+        TicketDetailsDTO result = ticketService.getManagerTicket(ticketId, 0);
+
+        assertEquals(ticketId, result.id());
+        assertNull(result.supportName());
+        assertEquals(0, result.page());
+        assertEquals(2, result.totalPages());
+        assertEquals(5, result.totalMessages());
+        assertEquals(4, result.messages().size());
+        verifyNoInteractions(customerRepository);
+    }
+
+    @Test
+    void shouldThrowNotFoundWhenManagerTicketDoesNotExist() {
+        UUID ticketId = UUID.randomUUID();
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.empty());
+
+        assertThrows(TicketNotFoundException.class, () -> ticketService.getManagerTicket(ticketId, 0));
+    }
+
+    @Test
+    void shouldListFilterOptionsWithAllStatusesAndSupportsSortedByName() {
+        Support bruno = supportWithId(UUID.randomUUID(), UUID.randomUUID());
+        Support alvaro = supportWithId(UUID.randomUUID(), UUID.randomUUID());
+        Support ana = supportWithId(UUID.randomUUID(), UUID.randomUUID());
+        when(supportRepository.findAll()).thenReturn(List.of(bruno, alvaro, ana));
+        List<User> users = List.of(
+                namedUser(bruno.getUserId(), "Bruno"),
+                namedUser(alvaro.getUserId(), "Álvaro"),
+                namedUser(ana.getUserId(), "ana")
+        );
+        when(userRepository.findByIdIn(any())).thenReturn(users);
+
+        TicketFilterOptionsDTO result = ticketService.listFilterOptions();
+
+        assertEquals(List.of(TicketStatus.values()), result.statuses());
+        assertEquals(List.of(
+                new SupportOptionDTO(alvaro.getId(), "Álvaro"),
+                new SupportOptionDTO(ana.getId(), "ana"),
+                new SupportOptionDTO(bruno.getId(), "Bruno")
+        ), result.supports());
+    }
+
+    @Test
+    void shouldPlaceSupportWithoutUserLastInFilterOptions() {
+        Support orphan = supportWithId(UUID.randomUUID(), UUID.randomUUID());
+        Support ana = supportWithId(UUID.randomUUID(), UUID.randomUUID());
+        when(supportRepository.findAll()).thenReturn(List.of(orphan, ana));
+        List<User> users = List.of(namedUser(ana.getUserId(), "Ana"));
+        when(userRepository.findByIdIn(any())).thenReturn(users);
+
+        TicketFilterOptionsDTO result = ticketService.listFilterOptions();
+
+        assertEquals(List.of(
+                new SupportOptionDTO(ana.getId(), "Ana"),
+                new SupportOptionDTO(orphan.getId(), null)
+        ), result.supports());
+    }
+
+    @Test
+    void shouldNotWriteAnythingOnManagerQueries() {
+        UUID ticketId = UUID.randomUUID();
+        Ticket ticket = ticketForCustomer(UUID.randomUUID(), "Somente leitura");
+        ticket.setId(ticketId);
+        TicketFilter filter = new TicketFilter(null, null, false);
+        when(ticketRepository.findByFilter(filter)).thenReturn(List.of(ticket));
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+        when(messageRepository.findByTicketId(ticketId)).thenReturn(List.of());
+        when(supportRepository.findAll()).thenReturn(List.of());
+
+        ticketService.listManagerTickets(filter);
+        ticketService.getManagerTicket(ticketId, 0);
+        ticketService.listFilterOptions();
+
+        verify(ticketRepository).findByFilter(filter);
+        verify(ticketRepository).findById(ticketId);
+        verify(messageRepository).findByTicketId(ticketId);
+        verifyNoMoreInteractions(ticketRepository, messageRepository);
+    }
+
+    private static Support supportWithId(UUID supportId, UUID userId) {
+        Support support = new Support(userId);
+        support.setId(supportId);
+        return support;
+    }
+
+    private static User namedUser(UUID userId, String name) {
+        User user = mock(User.class);
+        when(user.getId()).thenReturn(userId);
+        when(user.getName()).thenReturn(name);
+        return user;
     }
 
     private static Customer customer(UUID userId, UUID customerId) {

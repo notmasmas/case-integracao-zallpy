@@ -5,6 +5,7 @@ import com.branch_master.ecovolt360.ticket.domain.entity.Ticket;
 import com.branch_master.ecovolt360.ticket.domain.entity.TicketCategory;
 import com.branch_master.ecovolt360.ticket.domain.entity.TicketStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -14,7 +15,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface SpringDataTicketRepository extends JpaRepository<Ticket, UUID> {
+public interface SpringDataTicketRepository extends JpaRepository<Ticket, UUID>, JpaSpecificationExecutor<Ticket> {
     Optional<Ticket> findByIdAndCustomerId(UUID id, UUID customerId);
     Optional<Ticket> findByIdAndSupportId(UUID id, UUID supportId);
     List<Ticket> findByCustomerIdOrderByCreatedAtDesc(UUID customerId);
