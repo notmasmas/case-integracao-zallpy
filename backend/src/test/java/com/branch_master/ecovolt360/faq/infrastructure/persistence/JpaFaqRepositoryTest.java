@@ -58,7 +58,7 @@ class JpaFaqRepositoryTest {
     @Test
     void shouldThrowFaqUnavailableWhenDatabaseAccessFails() {
         DataAccessResourceFailureException failure = new DataAccessResourceFailureException("connection refused");
-        when(springDataFaqRepository.findAllByOrderByTitleAsc()).thenThrow(failure);
+        when(springDataFaqRepository.findAllByOrderByCategoryAscTitleAsc()).thenThrow(failure);
 
         FaqUnavailableException thrown = assertThrows(FaqUnavailableException.class, () -> jpaFaqRepository.findAll());
 
@@ -69,7 +69,7 @@ class JpaFaqRepositoryTest {
     @Test
     void shouldThrowFaqUnavailableWhenTransactionCannotBeCreated() {
         CannotCreateTransactionException failure = new CannotCreateTransactionException("no connection");
-        when(springDataFaqRepository.findAllByOrderByTitleAsc()).thenThrow(failure);
+        when(springDataFaqRepository.findAllByOrderByCategoryAscTitleAsc()).thenThrow(failure);
 
         FaqUnavailableException thrown = assertThrows(FaqUnavailableException.class, () -> jpaFaqRepository.findAll());
 
@@ -79,7 +79,7 @@ class JpaFaqRepositoryTest {
     @Test
     void shouldPropagateNonDatabaseExceptions() {
         IllegalStateException failure = new IllegalStateException("bug");
-        when(springDataFaqRepository.findAllByOrderByTitleAsc()).thenThrow(failure);
+        when(springDataFaqRepository.findAllByOrderByCategoryAscTitleAsc()).thenThrow(failure);
 
         IllegalStateException thrown = assertThrows(IllegalStateException.class, () -> jpaFaqRepository.findAll());
 

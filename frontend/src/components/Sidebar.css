@@ -70,10 +70,10 @@ ul {
   background-color: var(--primary);
 }
 
+/* Sem gap: o espaço entre os links vem do line-height de .sidebar-links, como no cliente e no suporte. */
 .sidebar-links--manager {
   display: flex;
   flex-direction: column;
-  gap: var(--space-32);
 }
 
 .sidebar-links--manager a {

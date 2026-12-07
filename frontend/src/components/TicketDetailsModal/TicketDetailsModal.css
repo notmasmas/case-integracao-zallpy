@@ -255,6 +255,38 @@ button:disabled {
   opacity: 0.4;
 }
 
+.client-ticket-modal:focus {
+  outline: none;
+}
+
+/* ====== SOMENTE LEITURA (GERENTE) ====== */
+
+.client-ticket-modal__evaluation {
+  width: 100%;
+  margin-bottom: var(--space-16);
+}
+
+.client-ticket-modal__evaluation__stars {
+  display: flex;
+  gap: var(--space-4);
+  margin-bottom: var(--space-8);
+}
+
+.client-ticket-modal__evaluation__star {
+  color: var(--color-text-gray-secondary);
+}
+
+.client-ticket-modal__evaluation__star--filled {
+  color: var(--color-rating-star);
+}
+
+.client-ticket-modal__unavailable {
+  color: var(--color-text-gray-primary);
+  font-weight: var(--font-weight-body-medium);
+  text-align: center;
+  padding: var(--space-24) 0;
+}
+
 .client-ticket-modal__pagination span {
   color: var(--color-text-gray-tertiary);
   font-weight: var(--font-weight-body-medium);

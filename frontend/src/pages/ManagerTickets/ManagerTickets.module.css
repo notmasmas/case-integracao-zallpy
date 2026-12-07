@@ -1,0 +1,228 @@
+/* Mesmo contêiner e espaçamentos do painel do cliente
+   (.support-panel-home e .support-panel-tickets em SupportPanelHome.css). */
+.page {
+  flex-direction: column;
+  gap: var(--space-24);
+  width: 100%;
+  max-width: 75rem;
+  padding: var(--space-32) var(--space-24) var(--space-64);
+}
+
+/* ====== CABEÇALHO ====== */
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.title {
+  color: var(--color-text-primary);
+  font-family: var(--font-family);
+  font-size: var(--font-size-body-lead);
+  font-weight: var(--font-weight-display-bold);
+  line-height: normal;
+}
+
+.subtitle {
+  color: var(--color-text-gray-tertiary);
+  font-size: var(--font-size-caption);
+  line-height: 1.5;
+}
+
+/* ====== FILTROS ====== */
+
+.filters {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-12);
+}
+
+.select {
+  background-color: var(--color-surface-white);
+  border-color: var(--color-border-gray);
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-body);
+  /* Só o lado esquerdo: o direito continua com o padding do Chakra, que reserva o espaço da seta. */
+  padding-inline-start: var(--space-16);
+}
+
+.selectEmpty {
+  color: var(--color-text-gray-secondary);
+}
+
+.select:focus-visible {
+  outline: 2px solid var(--color-success-dark);
+  outline-offset: 2px;
+}
+
+.clearButton {
+  color: var(--color-success-dark);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-body-medium);
+  text-decoration: underline;
+}
+
+.filtersError {
+  color: var(--color-warning-default);
+  font-size: var(--font-size-caption);
+}
+
+/* ====== LISTA ====== */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+  list-style: none;
+  /* Neutraliza a regra global de ul do Sidebar.css (18px, bold, line-height 2em),
+     que deixava o TicketStatusBadge mais alto que o do painel do cliente. */
+  color: var(--color-text-primary);
+  font-size: var(--font-size-body-lead);
+  font-weight: var(--font-weight-body-regular);
+  line-height: 1.5;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  padding: var(--space-16);
+  background-color: var(--color-surface-white);
+  border: 1px solid var(--color-border-gray);
+  border-radius: var(--radius-lg);
+}
+
+.cardTop {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-8);
+}
+
+.cardDetails {
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.cardMeta {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.ticketId {
+  color: var(--color-success-dark);
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-display-bold);
+  word-break: break-all;
+}
+
+.category {
+  color: var(--color-text-primary);
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-body-medium);
+}
+
+.detailsButton {
+  color: var(--color-success-dark);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-body-medium);
+  padding: 0;
+}
+
+.detailsButton:focus-visible {
+  outline: 2px solid var(--color-success-dark);
+  outline-offset: 2px;
+}
+
+.ticketTitle {
+  color: var(--color-text-gray-primary);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-display-semibold);
+  line-height: 1.5;
+}
+
+.description {
+  color: var(--color-text-gray-dark);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-display-semibold);
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-8);
+  color: var(--color-text-gray-dark);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-display-semibold);
+  line-height: 1.5;
+}
+
+.separator {
+  color: var(--color-text-gray-dark);
+}
+
+.date {
+  font-weight: var(--font-weight-body-regular);
+}
+
+/* ====== ESTADOS ====== */
+
+.feedbackBox {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-12);
+}
+
+.feedback {
+  color: var(--color-text-gray-primary);
+  font-size: var(--font-size-body);
+}
+
+.retryButton {
+  background-color: var(--color-primary);
+  color: var(--color-text-on-primary);
+  font-weight: var(--font-weight-label);
+  border-radius: var(--radius-md);
+}
+
+/* ====== MODAL ====== */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.6);
+  z-index: 999;
+}
+
+.modalOpen {
+  overflow: hidden;
+}
+
+@media (min-width: 48rem) {
+  .filters {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-8);
+  }
+}
+
+@media (min-width: 64rem) {
+  .title {
+    font-size: 1.125rem;
+  }
+
+  .cardTop {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+}

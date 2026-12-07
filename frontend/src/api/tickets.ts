@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import axios from "axios";
+import { useCallback, useEffect, useState } from "react";
 import api from "./api";
 import {
   ticketStatusLabels,
@@ -40,6 +41,15 @@ export const statusByApiValue: Record<string, TicketStatus> = {
   CLOSED: "closed",
 };
 
+export const apiValueByStatus: Record<TicketStatus, string> = {
+  pending: "PENDING",
+  under_review: "UNDER_REVIEW",
+  in_progress: "IN_PROGRESS",
+  waiting_customer: "WAITING_CUSTOMER",
+  resolved: "RESOLVED",
+  closed: "CLOSED",
+};
+
 export type CustomerTicket = {
   id: string;
   title: string;
@@ -61,7 +71,7 @@ type TicketSummaryResponse = {
   category: string | null;
   status: string;
   createdAt: string;
-  supportName: string;
+  supportName: string | null;
   evaluate: number | null;
   evaluateComment: string | null;
   isEvaluated: boolean;
@@ -160,16 +170,7 @@ export async function updateTicketStatus(
   ticketId: string,
   status: TicketStatus,
 ): Promise<TicketStatus> {
-  const statusByApiKey: Record<TicketStatus, string> = {
-    pending: "PENDING",
-    under_review: "UNDER_REVIEW",
-    in_progress: "IN_PROGRESS",
-    waiting_customer: "WAITING_CUSTOMER",
-    resolved: "RESOLVED",
-    closed: "CLOSED",
-  };
-
-  const apiStatus = statusByApiKey[status];
+  const apiStatus = apiValueByStatus[status];
   const response = await api.patch<{ status: string }>(
     `/support/tickets/${encodeURIComponent(ticketId)}/status`,
     { status: apiStatus },
@@ -208,9 +209,14 @@ export async function assignTicket(
 export async function getTicketMessages(
   ticketId: string,
   page: number,
-  role: "CUSTOMER" | "SUPPORT",
+  role: "CUSTOMER" | "SUPPORT" | "MANAGER",
 ): Promise<TicketMessagesPage> {
-  const basePath = role === "SUPPORT" ? "/support/tickets" : "/tickets";
+  const basePaths = {
+    CUSTOMER: "/tickets",
+    SUPPORT: "/support/tickets",
+    MANAGER: "/manager/tickets",
+  };
+  const basePath = basePaths[role];
   const response = await api.get<TicketMessagesPage>(
     `${basePath}/${encodeURIComponent(ticketId)}/messages`,
     { params: { page } },
@@ -383,6 +389,193 @@ export function useSupportTickets() {
   }, []);
 
   return { tickets, error, loading };
+}
+
+// Gerente (SCRUM-82): consulta somente leitura. A filtragem é feita no back-end.
+
+export const UNASSIGNED_SUPPORT_FILTER = "UNASSIGNED";
+export const noSupportLabel = "Sem responsável";
+
+export type ManagerTicketFilters = {
+  status?: TicketStatus;
+  // Id do suporte ou UNASSIGNED_SUPPORT_FILTER para chamados sem responsável.
+  supportId?: string;
+};
+
+export type ManagerSupportOption = {
+  id: string;
+  name: string;
+};
+
+export type ManagerFilterOptions = {
+  statuses: TicketStatus[];
+  supports: ManagerSupportOption[];
+};
+
+export type ManagerTicketDetails = {
+  ticket: CustomerTicket;
+  updatedAt: string;
+  messagesPage: TicketMessagesPage;
+};
+
+type ManagerFilterOptionsResponse = {
+  statuses: string[];
+  supports: { id: string; name: string | null }[];
+};
+
+type TicketDetailsResponse = TicketSummaryResponse & {
+  messages: TicketMessage[];
+  page: number;
+  totalPages: number;
+  totalMessages: number;
+  updatedAt: string;
+};
+
+function toManagerTicket(ticket: TicketSummaryResponse): CustomerTicket {
+  return {
+    ...toCustomerTicket(ticket),
+    supportName: ticket.supportName?.trim() ? ticket.supportName : noSupportLabel,
+  };
+}
+
+export async function listManagerTickets(
+  filters: ManagerTicketFilters,
+  signal?: AbortSignal,
+): Promise<CustomerTicket[]> {
+  const params: Record<string, string> = {};
+  if (filters.status) {
+    params.status = apiValueByStatus[filters.status];
+  }
+  if (filters.supportId) {
+    params.supportId = filters.supportId;
+  }
+  const response = await api.get<TicketSummaryResponse[]>("/manager/tickets", {
+    params,
+    signal,
+  });
+  return response.data.map(toManagerTicket);
+}
+
+export async function getManagerFilterOptions(): Promise<ManagerFilterOptions> {
+  const response = await api.get<ManagerFilterOptionsResponse>(
+    "/manager/tickets/filter-options",
+  );
+  return {
+    statuses: response.data.statuses
+      .map((status) => statusByApiValue[status])
+      .filter((status): status is TicketStatus => status !== undefined),
+    supports: response.data.supports.map((support) => ({
+      id: support.id,
+      name: support.name?.trim() ? support.name : "Suporte sem nome",
+    })),
+  };
+}
+
+export async function getManagerTicket(
+  ticketId: string,
+  page = 0,
+  signal?: AbortSignal,
+): Promise<ManagerTicketDetails> {
+  const response = await api.get<TicketDetailsResponse>(
+    `/manager/tickets/${encodeURIComponent(ticketId)}`,
+    { params: { page }, signal },
+  );
+  const { messages, totalPages, totalMessages, updatedAt, ...summary } =
+    response.data;
+  return {
+    ticket: toManagerTicket(summary),
+    updatedAt: formatTicketDate(updatedAt),
+    messagesPage: { messages, page: response.data.page, totalPages, totalMessages },
+  };
+}
+
+export function isTicketNotFoundError(error: unknown): boolean {
+  return axios.isAxiosError(error) && error.response?.status === 404;
+}
+
+function ticketsLoadErrorMessage(error: unknown): string {
+  if (axios.isAxiosError(error) && !error.response) {
+    return "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.";
+  }
+  return "Não foi possível carregar os chamados.";
+}
+
+export function useManagerTickets(filters: ManagerTicketFilters) {
+  const { status, supportId } = filters;
+  const [tickets, setTickets] = useState<CustomerTicket[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    // Cada consulta tem o próprio AbortController: ao trocar de filtro a anterior
+    // é cancelada, e uma resposta antiga nunca sobrescreve a mais recente.
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+
+    listManagerTickets({ status, supportId }, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setTickets(data);
+        }
+      })
+      .catch((requestError: unknown) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+        setTickets([]);
+        setError(ticketsLoadErrorMessage(requestError));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [status, supportId, reloadKey]);
+
+  const reload = useCallback(() => setReloadKey((current) => current + 1), []);
+
+  return { tickets, error, loading, reload };
+}
+
+export function useManagerFilterOptions() {
+  const [options, setOptions] = useState<ManagerFilterOptions>({
+    statuses: [],
+    supports: [],
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+
+    getManagerFilterOptions()
+      .then((data) => {
+        if (active) {
+          setOptions(data);
+          setError(null);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setError("Não foi possível carregar as opções de filtro.");
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return { options, error, loading };
 }
 
 export function ticketMatchesSearch(ticket: CustomerTicket, search: string): boolean {

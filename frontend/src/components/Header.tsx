@@ -7,7 +7,11 @@ export default function Header() {
   if (session?.role === "MANAGER") {
     return (
       <header className="header-wrapper header-wrapper--manager">
-        <p>Olá {session.name}, seja bem-vindo(a) à EcoVolt 360! ☀️</p>
+        <p>
+          Olá {session.name}, seja bem-vindo(a) à EcoVolt 360! ☀️
+          <br />
+          Visualize os atendimentos da equipe e dados referentes aos chamados.
+        </p>
       </header>
     );
   }
