@@ -52,6 +52,8 @@ export type CustomerTicket = {
   evaluateComment: string | null;
   isEvaluated: boolean;
   isAssignedToCurrentSupport?: boolean;
+  customerName?: string;
+  updatedAt?: string;
 };
 
 type TicketSummaryResponse = {
