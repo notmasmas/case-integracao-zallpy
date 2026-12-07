@@ -9,18 +9,20 @@ import {
 } from "@chakra-ui/react";
 import { BsArrowRight } from "react-icons/bs";
 import { MdClose } from "react-icons/md";
-import { categoryLabel, type CustomerTicket } from "../../api/tickets";
+import {
+  categoryLabel,
+  getManagerTicket,
+  getManagerTicketMessages,
+  isTicketUnavailableError,
+  useManagerFilterOptions,
+  useManagerTickets,
+  type CustomerTicket,
+  type ManagerTicketsFilters,
+} from "../../api/tickets";
 import TicketStatusBadge from "../../components/TicketStatusBadge";
 import TicketDetailsModal from "../../components/TicketDetailsModal/TicketDetailsModal";
 import type { TicketStatus } from "../../models/ticketStatus";
-import {
-  getManagerFilterOptionsMock,
-  getManagerTicketMessagesMock,
-  getManagerTicketMock,
-  listManagerTicketsMock,
-  type ManagerFilterOptions,
-  type ManagerTicketsFilters,
-} from "./managerTickets.mock";
+import { toaster } from "../../components/ui/toaster";
 // Reaproveita o backdrop e o bloqueio de scroll do modal da fila do suporte.
 import "../TicketsQueue/TicketsQueue.css";
 import styles from "./ManagerTickets.module.css";
@@ -104,64 +106,16 @@ function FilterSelect({
 }
 
 function ManagerTickets() {
-  const [filterOptions, setFilterOptions] = useState<ManagerFilterOptions | null>(null);
   const [selection, setSelection] = useState<FilterSelection>(emptySelection);
-  const [tickets, setTickets] = useState<CustomerTicket[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
+  const { options: filterOptions, error: filterOptionsError } = useManagerFilterOptions();
+  const { tickets, error, loading, reload } = useManagerTickets(
+    buildManagerTicketsQuery(selection),
+  );
+  const [openingTicketId, setOpeningTicketId] = useState<string | null>(null);
   const [selectedTicket, setSelectedTicket] = useState<CustomerTicket | null>(null);
   const [unavailableTicketId, setUnavailableTicketId] = useState<string | null>(null);
 
   const hasFilters = selection.supportId !== "" || selection.status !== "";
-
-  useEffect(() => {
-    let active = true;
-    getManagerFilterOptionsMock()
-      .then((options) => {
-        if (active) {
-          setFilterOptions(options);
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setFilterOptions({ supports: [], statuses: [] });
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError(null);
-
-    listManagerTicketsMock(
-      buildManagerTicketsQuery({ supportId: selection.supportId, status: selection.status }),
-    )
-      .then((data) => {
-        if (active) {
-          setTickets(data);
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setTickets([]);
-          setError("Não foi possível carregar os chamados.");
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [selection.supportId, selection.status, reloadKey]);
 
   useEffect(() => {
     if (selectedTicket) {
@@ -173,16 +127,25 @@ function ManagerTickets() {
   }, [selectedTicket]);
 
   async function openTicket(ticket: CustomerTicket) {
+    if (openingTicketId) {
+      return;
+    }
     setUnavailableTicketId(null);
+    setOpeningTicketId(ticket.id);
     try {
-      const details = await getManagerTicketMock(ticket.id);
-      if (details) {
-        setSelectedTicket(details);
-      } else {
+      setSelectedTicket(await getManagerTicket(ticket.id));
+    } catch (requestError) {
+      if (isTicketUnavailableError(requestError)) {
         setUnavailableTicketId(ticket.id);
+      } else {
+        toaster.create({
+          type: "error",
+          title: "Não foi possível abrir o chamado",
+          description: "Tente novamente.",
+        });
       }
-    } catch {
-      setUnavailableTicketId(ticket.id);
+    } finally {
+      setOpeningTicketId(null);
     }
   }
 
@@ -199,7 +162,7 @@ function ManagerTickets() {
             type="button"
             size="sm"
             className={styles.retryButton}
-            onClick={() => setReloadKey((current) => current + 1)}
+            onClick={reload}
           >
             Tentar novamente
           </Button>
@@ -267,7 +230,8 @@ function ManagerTickets() {
                 variant="plain"
                 size="xs"
                 className={styles.detailsButton}
-                aria-label={`Ver detalhes do chamado ${ticket.id}`}
+                aria-label={`Ver detalhes do chamado ${ticket.title}`}
+                loading={openingTicketId === ticket.id}
                 onClick={(event) => {
                   event.stopPropagation();
                   openTicket(ticket);
@@ -293,7 +257,7 @@ function ManagerTickets() {
         ticket={selectedTicket}
         onClose={() => setSelectedTicket(null)}
         readOnly
-        loadMessages={getManagerTicketMessagesMock}
+        loadMessages={getManagerTicketMessages}
       />
 
       <Box as="header" className={styles.header}>
@@ -322,10 +286,16 @@ function ManagerTickets() {
         />
       </Flex>
 
+      {filterOptionsError && (
+        <Text className={styles.state} role="status">
+          {filterOptionsError}
+        </Text>
+      )}
+
       {unavailableTicketId && (
         <Flex className={styles.unavailable} role="alert">
           <Text>
-            Chamado indisponível. O chamado {unavailableTicketId} não pode ser aberto no momento.
+            Chamado indisponível. Ele pode ter sido removido ou não está mais acessível.
           </Text>
           <Button
             type="button"
