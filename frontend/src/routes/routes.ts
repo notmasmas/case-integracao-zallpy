@@ -6,6 +6,7 @@ export const paths = {
   customer: {
     home: "/cliente",
     tickets: "/cliente/chamados",
+    monitoring:"/cliente/monitoramento"
   },
   support: {
     home: "/suporte",
