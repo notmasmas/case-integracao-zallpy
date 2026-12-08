@@ -1,7 +1,8 @@
 import { Box } from "@chakra-ui/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./TicketDetailsModal.css";
 import { MdClose } from "react-icons/md";
+import { FaRegStar, FaStar } from "react-icons/fa";
 import TicketStatusBadge from "../TicketStatusBadge";
 import { FiChevronLeft, FiChevronRight, FiSend } from "react-icons/fi";
 import CategoryDropdown from "./CategoryDropdown";
@@ -17,6 +18,7 @@ import {
   type CustomerTicket,
   type TicketCategory,
   type TicketMessage,
+  type TicketMessagesPage,
 } from "../../api/tickets";
 import { useAuth } from "../../context/AuthContext";
 import UserComment from "./UserComment/UserComment";
@@ -27,11 +29,29 @@ type TicketDetailsModalProps = {
   ticket: CustomerTicket | null;
   onClose: () => void;
   onTicketUpdated?: (ticket: CustomerTicket) => void;
+  /** Variante só de leitura (gerente): sem dropdowns, sem envio de mensagens. */
+  readOnly?: boolean;
+  /** Substitui a busca padrão das mensagens (ex.: mock enquanto não há integração). */
+  loadMessages?: (ticketId: string, page: number) => Promise<TicketMessagesPage>;
 };
 
-function TicketDetailsModal({ ticket, onClose, onTicketUpdated }: TicketDetailsModalProps) {
+const STAR_COUNT = 5;
+
+function TicketDetailsModal({
+  ticket,
+  onClose,
+  onTicketUpdated,
+  readOnly = false,
+  loadMessages,
+}: TicketDetailsModalProps) {
   const { session } = useAuth();
   const ticketId = ticket?.id;
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
   const [messages, setMessages] = useState<TicketMessage[]>([]);
   const [messagesLoading, setMessagesLoading] = useState(false);
   const [messagesError, setMessagesError] = useState<string | null>(null);
@@ -72,11 +92,15 @@ function TicketDetailsModal({ ticket, onClose, onTicketUpdated }: TicketDetailsM
     setMessagesLoading(true);
     setMessagesError(null);
 
-    getTicketMessages(
-      ticketId,
-      page,
-      session?.role === "SUPPORT" ? "SUPPORT" : "CUSTOMER",
-    )
+    const request = loadMessages
+      ? loadMessages(ticketId, page)
+      : getTicketMessages(
+          ticketId,
+          page,
+          session?.role === "SUPPORT" ? "SUPPORT" : "CUSTOMER",
+        );
+
+    request
       .then((data) => {
         if (active) {
           setMessages(data.messages);
@@ -99,11 +123,30 @@ function TicketDetailsModal({ ticket, onClose, onTicketUpdated }: TicketDetailsM
     return () => {
       active = false;
     };
-  }, [ticketId, page, reloadKey, session?.role]);
+  }, [ticketId, page, reloadKey, session?.role, loadMessages]);
+
+  useEffect(() => {
+    if (!ticketId) {
+      return;
+    }
+
+    closeButtonRef.current?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onCloseRef.current();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [ticketId]);
 
   if (!ticket) {
     return null;
   }
+
+  const titleId = `ticket-details-title-${ticket.id}`;
 
   const hasAssignedSupport =
     assignedSupportName.trim() !== "" && assignedSupportName !== "Não atribuído";
@@ -114,7 +157,7 @@ function TicketDetailsModal({ ticket, onClose, onTicketUpdated }: TicketDetailsM
       ? assignedSupportName !== session.name
       : !ticket.isAssignedToCurrentSupport);
   const canEditAsSupport =
-    session?.role === "SUPPORT" && !isAssignedToAnotherSupport;
+    !readOnly && session?.role === "SUPPORT" && !isAssignedToAnotherSupport;
   const canChangeCategory =
     canEditAsSupport &&
     ticket.status !== "resolved" &&
@@ -241,11 +284,21 @@ function TicketDetailsModal({ ticket, onClose, onTicketUpdated }: TicketDetailsM
   }
 
   return (
-    <Box className="client-ticket-modal">
+    <Box
+      className="client-ticket-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+    >
       <Box className="client-ticket-modal__header">
         <Box className="client-ticket-modal__title">
-          <h3>{ticket.title}</h3>
-          <button onClick={onClose}>
+          <h3 id={titleId}>{ticket.title}</h3>
+          <button
+            type="button"
+            ref={closeButtonRef}
+            aria-label="Fechar detalhes do chamado"
+            onClick={onClose}
+          >
             <MdClose aria-hidden="true" />
           </button>
         </Box>
@@ -253,12 +306,20 @@ function TicketDetailsModal({ ticket, onClose, onTicketUpdated }: TicketDetailsM
       <Box className="client-ticket-modal__main">
         <Box className="client-ticket-modal__informations">
           <Box className="client-ticket-modal__informations__item1">
-            <span>Aberto por {session?.name || "Cliente"} • Chamado {ticket.id}</span>
+            <span>
+              Aberto por {ticket.customerName || session?.name || "Cliente"} • Chamado {ticket.id}
+            </span>
           </Box>
           <Box className="client-ticket-modal__informations__item2">
             <Box className="client-ticket-modal__informations__item2__details">
               <h3>Atendente responsável:</h3>
-              <span>{assignedSupportName || "Suporte não atribuído"}</span>
+              <span>
+                {readOnly
+                  ? hasAssignedSupport
+                    ? assignedSupportName
+                    : "Sem responsável"
+                  : assignedSupportName || "Suporte não atribuído"}
+              </span>
             </Box>
             <Box className="client-ticket-modal__informations__item2__details">
               <h3>Categoria:</h3>
@@ -269,9 +330,29 @@ function TicketDetailsModal({ ticket, onClose, onTicketUpdated }: TicketDetailsM
                   disabled={isAssigning}
                 />
               ) : (
-                <span>{selectedCategory ? categoryLabel(selectedCategory) : "Categoria não atribuída"}</span>
+                <span>
+                  {selectedCategory
+                    ? categoryLabel(selectedCategory)
+                    : readOnly
+                      ? "Sem categoria"
+                      : "Categoria não atribuída"}
+                </span>
               )}
             </Box>
+            {readOnly && (
+              <>
+                <Box className="client-ticket-modal__informations__item2__details">
+                  <h3>Aberto em:</h3>
+                  <span>{ticket.createdAt}</span>
+                </Box>
+                {ticket.updatedAt && (
+                  <Box className="client-ticket-modal__informations__item2__details">
+                    <h3>Atualizado em:</h3>
+                    <span>{ticket.updatedAt}</span>
+                  </Box>
+                )}
+              </>
+            )}
           </Box>
           <Box>
             {canEditAsSupport && hasAssignedSupport ? (
@@ -291,6 +372,38 @@ function TicketDetailsModal({ ticket, onClose, onTicketUpdated }: TicketDetailsM
             <p>{ticket.description}</p>
           </Box>
         </Box>
+        {readOnly && ticket.isEvaluated && (
+          <Box className="client-ticket-modal__evaluation">
+            <h3>Avaliação do cliente</h3>
+            <Box className="client-ticket-modal__evaluation__text">
+              <Box
+                className="client-ticket-modal__evaluation__stars"
+                role="img"
+                aria-label={`Avaliado com ${ticket.evaluate ?? 0} de ${STAR_COUNT} estrelas`}
+              >
+                {Array.from({ length: STAR_COUNT }, (_, index) => {
+                  const filled = index < (ticket.evaluate ?? 0);
+                  const Icon = filled ? FaStar : FaRegStar;
+                  return (
+                    <Icon
+                      key={index}
+                      aria-hidden="true"
+                      className={
+                        filled
+                          ? "client-ticket-modal__evaluation__star client-ticket-modal__evaluation__star--filled"
+                          : "client-ticket-modal__evaluation__star"
+                      }
+                    />
+                  );
+                })}
+                <span>
+                  {ticket.evaluate ?? 0}/{STAR_COUNT}
+                </span>
+              </Box>
+              <p>{ticket.evaluateComment?.trim() || "Sem comentário"}</p>
+            </Box>
+          </Box>
+        )}
         <Box className="client-ticket-modal__client-comments__section">
           <h3>Respostas ({totalMessages})</h3>
           {messagesLoading && <p>Carregando respostas...</p>}
@@ -328,6 +441,7 @@ function TicketDetailsModal({ ticket, onClose, onTicketUpdated }: TicketDetailsM
           )}
         </Box>
       </Box>
+      {!readOnly && (
       <Box className="client-ticket-modal__send-comment__section">
         <h3>Adicionar resposta no chamado</h3>
         <Box className="client-ticket-modal__send-comment__input-section">
@@ -352,6 +466,7 @@ function TicketDetailsModal({ ticket, onClose, onTicketUpdated }: TicketDetailsM
         </Box>
         {inputError && <p className="client-ticket-modal__send-error">{inputError}</p>}
       </Box>
+      )}
     </Box>
   );
 }
