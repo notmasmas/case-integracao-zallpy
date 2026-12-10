@@ -3,6 +3,7 @@ package com.branch_master.ecovolt360.energy.infrastructure.persistence;
 import com.branch_master.ecovolt360.auth.application.port.PasswordVerifier;
 import com.branch_master.ecovolt360.auth.application.port.TokenIssuer;
 import com.branch_master.ecovolt360.energy.domain.entity.HourlyReading;
+import com.branch_master.ecovolt360.energy.domain.entity.ProjectReadingIndicators;
 import com.branch_master.ecovolt360.energy.domain.repository.EnergyReadingRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +18,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
@@ -108,5 +111,33 @@ class JdbcEnergyReadingRepositoryIntegrationTest {
     void shouldHaveNoReadingsForProjectsThatWereNeverImported() {
         assertFalse(energyReadingRepository.existsByProjectId(projectId));
         assertFalse(energyReadingRepository.existsByProjectId(NEW_INSTALLED));
+    }
+
+    @Test
+    void shouldAggregateInSaoPauloAndExcludeFutureReadings() {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        Instant earlier = now.minusSeconds(7200);
+        Instant latest = now.minusSeconds(3600);
+        Instant future = now.plusSeconds(86400);
+        energyReadingRepository.saveIgnoringDuplicates(projectId, List.of(
+                new HourlyReading(earlier, BigDecimal.ONE, new BigDecimal("1.25000")),
+                new HourlyReading(latest, BigDecimal.ONE, new BigDecimal("2.50000")),
+                new HourlyReading(future, BigDecimal.ONE, new BigDecimal("100.00000"))
+        ));
+
+        ProjectReadingIndicators indicators = energyReadingRepository.getIndicators(
+                projectId, earlier, now, "hour");
+
+        assertTrue(indicators.hasData());
+        assertEquals(latest, indicators.lastUpdatedAt());
+        assertEquals(new BigDecimal("3.75000"), indicators.accumulatedKwh());
+        assertEquals(new BigDecimal("3.75000"), indicators.series().stream()
+                .map(ProjectReadingIndicators.Bucket::kwh)
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
+        assertEquals(2, indicators.series().size());
+        assertEquals(earlier.atZone(ZoneId.of("UTC"))
+                        .withZoneSameInstant(ZoneId.of("America/Sao_Paulo"))
+                        .toLocalDateTime().truncatedTo(ChronoUnit.HOURS),
+                indicators.series().getFirst().label());
     }
 }

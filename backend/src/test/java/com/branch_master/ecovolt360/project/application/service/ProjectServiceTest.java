@@ -3,6 +3,7 @@ package com.branch_master.ecovolt360.project.application.service;
 import com.branch_master.ecovolt360.auth.application.exception.ForbiddenException;
 import com.branch_master.ecovolt360.customer.domain.repository.CustomerRepository;
 import com.branch_master.ecovolt360.project.application.dto.ProjectSummaryDTO;
+import com.branch_master.ecovolt360.project.application.exception.ProjectNotFoundException;
 import com.branch_master.ecovolt360.project.domain.entity.Project;
 import com.branch_master.ecovolt360.project.domain.entity.ProjectStatus;
 import com.branch_master.ecovolt360.project.domain.repository.ProjectRepository;
@@ -123,5 +124,25 @@ class ProjectServiceTest {
         assertThrows(ForbiddenException.class, () -> service.listCustomerProjects(userId));
 
         verifyNoInteractions(projectRepository);
+    }
+
+    @Test
+    void shouldAllowIndicatorAccessOnlyForProjectsOwnedByAuthenticatedCustomer() {
+        UUID projectId = UUID.randomUUID();
+        when(customerRepository.findByUserId(userId)).thenReturn(Optional.of(customer(customerId, userId)));
+        when(projectRepository.existsByIdAndCustomerId(projectId, customerId)).thenReturn(true);
+
+        assertDoesNotThrow(() -> service.assertCustomerOwnsProject(userId, projectId));
+
+        verify(projectRepository).existsByIdAndCustomerId(projectId, customerId);
+    }
+
+    @Test
+    void shouldHideProjectsNotOwnedByAuthenticatedCustomer() {
+        UUID projectId = UUID.randomUUID();
+        when(customerRepository.findByUserId(userId)).thenReturn(Optional.of(customer(customerId, userId)));
+        when(projectRepository.existsByIdAndCustomerId(projectId, customerId)).thenReturn(false);
+
+        assertThrows(ProjectNotFoundException.class, () -> service.assertCustomerOwnsProject(userId, projectId));
     }
 }
