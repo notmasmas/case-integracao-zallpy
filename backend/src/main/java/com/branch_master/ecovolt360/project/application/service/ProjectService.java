@@ -4,6 +4,7 @@ import com.branch_master.ecovolt360.auth.application.exception.ForbiddenExceptio
 import com.branch_master.ecovolt360.customer.domain.entity.Customer;
 import com.branch_master.ecovolt360.customer.domain.repository.CustomerRepository;
 import com.branch_master.ecovolt360.project.application.dto.ProjectSummaryDTO;
+import com.branch_master.ecovolt360.project.application.exception.ProjectNotFoundException;
 import com.branch_master.ecovolt360.project.domain.repository.ProjectRepository;
 
 import java.util.List;
@@ -24,6 +25,13 @@ public class ProjectService {
         return projectRepository.findByCustomerIdOrderByCreatedAtDesc(customer.getId()).stream()
                 .map(ProjectSummaryDTO::new)
                 .toList();
+    }
+
+    public void assertCustomerOwnsProject(UUID userId, UUID projectId) {
+        Customer customer = findCustomer(userId);
+        if (!projectRepository.existsByIdAndCustomerId(projectId, customer.getId())) {
+            throw new ProjectNotFoundException();
+        }
     }
 
     private Customer findCustomer(UUID userId) {

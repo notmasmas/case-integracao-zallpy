@@ -2,12 +2,18 @@ package com.branch_master.ecovolt360.energy;
 
 import com.branch_master.ecovolt360.energy.application.dto.PvgisHourDTO;
 import com.branch_master.ecovolt360.energy.domain.entity.HourlyReading;
+import com.branch_master.ecovolt360.energy.domain.entity.ProjectReadingIndicators;
 import com.branch_master.ecovolt360.energy.domain.entity.SolarSystem;
 import com.branch_master.ecovolt360.energy.domain.repository.EnergyReadingRepository;
 import com.branch_master.ecovolt360.energy.domain.repository.SolarSystemRepository;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -63,6 +69,46 @@ public final class EnergyFixtures {
                 }
             }
             return inserted;
+        }
+
+        @Override
+        public ProjectReadingIndicators getIndicators(
+                UUID projectId,
+                Instant startingAt,
+                Instant cutoff,
+                String bucketUnit
+        ) {
+            Map<LocalDateTime, BigDecimal> buckets = new TreeMap<>();
+            BigDecimal accumulated = BigDecimal.ZERO;
+            Instant lastUpdated = null;
+            for (HourlyReading reading : readingsOf(projectId).values()) {
+                if (!reading.readAt().isAfter(cutoff)) {
+                    accumulated = accumulated.add(reading.energyKwh());
+                    if (lastUpdated == null || reading.readAt().isAfter(lastUpdated)) {
+                        lastUpdated = reading.readAt();
+                    }
+                    if (!reading.readAt().isBefore(startingAt)) {
+                        LocalDateTime local = reading.readAt().atZone(ZoneId.of("America/Sao_Paulo")).toLocalDateTime();
+                        LocalDateTime bucket = switch (bucketUnit) {
+                            case "hour" -> local.truncatedTo(ChronoUnit.HOURS);
+                            case "day" -> local.toLocalDate().atStartOfDay();
+                            case "week" -> local.toLocalDate()
+                                    .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).atStartOfDay();
+                            case "month" -> local.withDayOfMonth(1).toLocalDate().atStartOfDay();
+                            default -> throw new IllegalArgumentException("Unidade de agrupamento inválida: " + bucketUnit);
+                        };
+                        buckets.merge(bucket, reading.energyKwh(), BigDecimal::add);
+                    }
+                }
+            }
+            return new ProjectReadingIndicators(
+                    !readingsOf(projectId).isEmpty(),
+                    lastUpdated,
+                    accumulated,
+                    buckets.entrySet().stream()
+                            .map(entry -> new ProjectReadingIndicators.Bucket(entry.getKey(), entry.getValue()))
+                            .toList()
+            );
         }
 
         public Map<Instant, HourlyReading> readingsOf(UUID projectId) {

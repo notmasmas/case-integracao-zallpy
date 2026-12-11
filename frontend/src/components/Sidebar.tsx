@@ -32,11 +32,11 @@ export default function Sidebar() {
           <>
             <li>
               <NavLink to={paths.manager.home} end>
-                Painel do Admin
+                Painel do Gerente
               </NavLink>
             </li>
             <li>
-              <NavLink to={paths.manager.tickets}>Chamados de Equipe</NavLink>
+              <NavLink to={paths.manager.tickets}>Chamados</NavLink>
             </li>
           </>
         ) : isSupport ? (

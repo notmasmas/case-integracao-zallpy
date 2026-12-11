@@ -15,4 +15,6 @@ public interface ProjectRepository extends JpaRepository<Project, UUID> {
 
     @EntityGraph(attributePaths = "address")
     List<Project> findByCustomerIdOrderByCreatedAtDesc(UUID customerId);
+
+    boolean existsByIdAndCustomerId(UUID id, UUID customerId);
 }
