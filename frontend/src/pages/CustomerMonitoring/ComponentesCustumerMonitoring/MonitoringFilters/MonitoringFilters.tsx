@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Box, chakra, Flex, NativeSelect, Text } from "@chakra-ui/react";
 import { PiCaretDown } from "react-icons/pi";
-import { useSelectedProject } from "./selectedProjectContext";
+import { useSelectedProject } from "../SelectedProjectProvider/selectedProjectContext";
 import styles from "./MonitoringFilters.module.css";
 
 type MonitoringPeriod = "day" | "month" | "year";

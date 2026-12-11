@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { useCustomerProjects } from "../../../api/projects";
+import { useCustomerProjects } from "../../../../api/projects";
 import {
   SelectedProjectContext,
   type SelectedProjectContextValue,

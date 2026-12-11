@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { CustomerProject } from "../../../api/projects";
+import type { CustomerProject } from "../../../../api/projects";
 
 export type SelectedProjectContextValue = {
   projects: CustomerProject[];

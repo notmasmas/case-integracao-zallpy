@@ -1,0 +1,12 @@
+.charts {
+  flex-direction: column;
+  gap: 24px;
+  max-width: 704px;
+}
+
+.status {
+  font-family: var(--font-family);
+  font-size: 14px;
+  line-height: 20px;
+  color: #616161;
+}

@@ -1,6 +1,7 @@
 import { Box, Flex, Heading, Text } from "@chakra-ui/react";
-import MonitoringFilters from "./ComponentesCustumerMonitoring/MonitoringFilters";
-import SelectedProjectProvider from "./ComponentesCustumerMonitoring/SelectedProjectProvider";
+import MonitoringCharts from "./ComponentesCustumerMonitoring/MonitoringCharts/MonitoringCharts";
+import MonitoringFilters from "./ComponentesCustumerMonitoring/MonitoringFilters/MonitoringFilters";
+import SelectedProjectProvider from "./ComponentesCustumerMonitoring/SelectedProjectProvider/SelectedProjectProvider";
 import styles from "./CustomerMonitoring.module.css";
 
 const lastUpdate = "09/12/2026 às 11:05";
@@ -33,6 +34,7 @@ function CustomerMonitoring() {
         </Flex>
 
         <MonitoringFilters />
+        <MonitoringCharts />
       </Box>
     </SelectedProjectProvider>
   );
