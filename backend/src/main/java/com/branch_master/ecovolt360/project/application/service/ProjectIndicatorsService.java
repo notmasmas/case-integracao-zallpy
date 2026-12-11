@@ -8,6 +8,7 @@ import com.branch_master.ecovolt360.project.application.enums.PeriodFilter;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -30,13 +31,15 @@ public class ProjectIndicatorsService {
     private static final int RESPONSE_SCALE = 2;
 
     private final EnergyReadingRepository energyReadingRepository;
+    private final Clock clock;
 
-    public ProjectIndicatorsService(EnergyReadingRepository energyReadingRepository) {
+    public ProjectIndicatorsService(EnergyReadingRepository energyReadingRepository, Clock clock) {
         this.energyReadingRepository = energyReadingRepository;
+        this.clock = clock;
     }
 
     public ProjectIndicatorsDTO getProjectIndicators(UUID projectId, PeriodFilter periodFilter) {
-        ZonedDateTime now = ZonedDateTime.now(BRAZIL_TIMEZONE);
+        ZonedDateTime now = ZonedDateTime.now(clock.withZone(BRAZIL_TIMEZONE));
         ZonedDateTime startingAt = resolveStartingDate(now, periodFilter);
         ProjectReadingIndicators indicators = energyReadingRepository.getIndicators(
                 projectId,
@@ -103,13 +106,18 @@ public class ProjectIndicatorsService {
         );
     }
 
+    /** A janela começa no início do primeiro bucket, para que o primeiro ponto da série não fique parcial. */
     private ZonedDateTime resolveStartingDate(ZonedDateTime now, PeriodFilter periodFilter) {
-        return switch (periodFilter) {
-            case DAY -> now.toLocalDate().atStartOfDay(BRAZIL_TIMEZONE);
+        ZonedDateTime windowStart = switch (periodFilter) {
+            case DAY -> now;
             case WEEK -> now.minusWeeks(1);
             case MONTH -> now.minusDays(30);
             case YEAR -> now.minusYears(1);
         };
+        LocalDateTime firstBucket = periodFilter == PeriodFilter.DAY
+                ? windowStart.toLocalDate().atStartOfDay()
+                : bucketStart(windowStart.toLocalDateTime(), periodFilter);
+        return firstBucket.atZone(BRAZIL_TIMEZONE);
     }
 
     private ArrayList<ProjectIndicatorsDTO.Series> fillSeries(

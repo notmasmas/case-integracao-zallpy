@@ -212,4 +212,28 @@ class CustomerProjectControllerTest {
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
                 .andExpect(jsonPath("$.fieldErrors.period").exists());
     }
+
+    @Test
+    void shouldAcceptPeriodOnlyInUppercase() throws Exception {
+        authenticateAsCustomer();
+
+        mockMvc.perform(get("/projects/{projectId}/indicators", UUID.randomUUID()).param("period", "month"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+                .andExpect(jsonPath("$.fieldErrors.period").value("Valor inválido."));
+
+        verifyNoInteractions(projectService, projectIndicatorsService);
+    }
+
+    @Test
+    void shouldReturnApiErrorWhenPeriodIsMissing() throws Exception {
+        authenticateAsCustomer();
+
+        mockMvc.perform(get("/projects/{projectId}/indicators", UUID.randomUUID()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+                .andExpect(jsonPath("$.fieldErrors.period").value("Parâmetro obrigatório."));
+
+        verifyNoInteractions(projectService, projectIndicatorsService);
+    }
 }
