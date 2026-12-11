@@ -69,7 +69,7 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.POST, "/session/activity").authenticated()
                         .requestMatchers(HttpMethod.POST, "/logout").authenticated()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/projects").hasRole("CUSTOMER")
+                        .requestMatchers(HttpMethod.GET, "/projects/**").hasRole("CUSTOMER")
                         .anyRequest().denyAll()
                 )
                 .exceptionHandling(exceptions -> exceptions

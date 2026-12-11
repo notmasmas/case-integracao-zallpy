@@ -6,9 +6,13 @@ import com.branch_master.ecovolt360.auth.domain.entity.Role;
 import com.branch_master.ecovolt360.auth.presentation.exception.AccessExceptionHandler;
 import com.branch_master.ecovolt360.auth.presentation.security.CurrentUserArgumentResolver;
 import com.branch_master.ecovolt360.project.application.dto.ProjectAddressDTO;
+import com.branch_master.ecovolt360.project.application.dto.ProjectIndicatorsDTO;
 import com.branch_master.ecovolt360.project.application.dto.ProjectSummaryDTO;
+import com.branch_master.ecovolt360.project.application.enums.PeriodFilter;
+import com.branch_master.ecovolt360.project.application.service.ProjectIndicatorsService;
 import com.branch_master.ecovolt360.project.application.service.ProjectService;
 import com.branch_master.ecovolt360.project.domain.entity.ProjectStatus;
+import com.branch_master.ecovolt360.project.presentation.exception.ProjectExceptionHandler;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,6 +25,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import java.math.BigDecimal;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -38,6 +45,9 @@ class CustomerProjectControllerTest {
     @Mock
     private ProjectService projectService;
 
+    @Mock
+    private ProjectIndicatorsService projectIndicatorsService;
+
     private MockMvc mockMvc;
 
     private final UUID userId = UUID.randomUUID();
@@ -45,9 +55,9 @@ class CustomerProjectControllerTest {
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new CustomerProjectController(projectService))
+                .standaloneSetup(new CustomerProjectController(projectService, projectIndicatorsService))
                 .setCustomArgumentResolvers(new CurrentUserArgumentResolver())
-                .setControllerAdvice(new AccessExceptionHandler())
+                .setControllerAdvice(new AccessExceptionHandler(), new ProjectExceptionHandler())
                 .build();
     }
 
@@ -158,5 +168,72 @@ class CustomerProjectControllerTest {
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
 
         verifyNoInteractions(projectService);
+    }
+
+    @Test
+    void shouldAuthorizeProjectBeforeReturningIndicators() throws Exception {
+        authenticateAsCustomer();
+        UUID projectId = UUID.randomUUID();
+        ProjectIndicatorsDTO indicators = new ProjectIndicatorsDTO(
+                projectId,
+                PeriodFilter.MONTH,
+                true,
+                ZonedDateTime.now(ZoneId.of("America/Sao_Paulo")),
+                "PVGIS",
+                true,
+                new ProjectIndicatorsDTO.Energy(
+                        new BigDecimal("3.00"),
+                        ProjectIndicatorsDTO.EnergyUnit.WEEK,
+                        List.of(new ProjectIndicatorsDTO.Series(
+                                java.time.LocalDateTime.of(2026, 11, 2, 0, 0), new BigDecimal("3.00")))),
+                new ProjectIndicatorsDTO.Savings(new BigDecimal("2.28"), new BigDecimal("4.00"),
+                        new BigDecimal("0.759"), true),
+                new ProjectIndicatorsDTO.Environmental(new BigDecimal("0.27"), new BigDecimal("0.51"),
+                        new BigDecimal("0.09"), true)
+        );
+        when(projectIndicatorsService.getProjectIndicators(projectId, PeriodFilter.MONTH)).thenReturn(indicators);
+
+        mockMvc.perform(get("/projects/{projectId}/indicators", projectId).param("period", "MONTH"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.period").value("MONTH"))
+                .andExpect(jsonPath("$.savings.accumulatedBrl").value(4.00));
+
+        org.mockito.InOrder order = inOrder(projectService, projectIndicatorsService);
+        order.verify(projectService).assertCustomerOwnsProject(userId, projectId);
+        order.verify(projectIndicatorsService).getProjectIndicators(projectId, PeriodFilter.MONTH);
+    }
+
+    @Test
+    void shouldReturnApiErrorForInvalidPeriod() throws Exception {
+        authenticateAsCustomer();
+
+        mockMvc.perform(get("/projects/{projectId}/indicators", UUID.randomUUID()).param("period", "INVALID"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+                .andExpect(jsonPath("$.fieldErrors.period").exists());
+    }
+
+    @Test
+    void shouldAcceptPeriodOnlyInUppercase() throws Exception {
+        authenticateAsCustomer();
+
+        mockMvc.perform(get("/projects/{projectId}/indicators", UUID.randomUUID()).param("period", "month"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+                .andExpect(jsonPath("$.fieldErrors.period").value("Valor inválido."));
+
+        verifyNoInteractions(projectService, projectIndicatorsService);
+    }
+
+    @Test
+    void shouldReturnApiErrorWhenPeriodIsMissing() throws Exception {
+        authenticateAsCustomer();
+
+        mockMvc.perform(get("/projects/{projectId}/indicators", UUID.randomUUID()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+                .andExpect(jsonPath("$.fieldErrors.period").value("Parâmetro obrigatório."));
+
+        verifyNoInteractions(projectService, projectIndicatorsService);
     }
 }
