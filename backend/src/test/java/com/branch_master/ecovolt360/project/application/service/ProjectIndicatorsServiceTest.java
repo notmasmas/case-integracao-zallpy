@@ -42,37 +42,40 @@ class ProjectIndicatorsServiceTest {
         return result.energy().series().stream().map(ProjectIndicatorsDTO.Series::label).toList();
     }
 
+    private static List<LocalDateTime> dailyLabels(LocalDateTime first, int count) {
+        return java.util.stream.IntStream.range(0, count).mapToObj(first::plusDays).toList();
+    }
+
     @Test
-    void shouldReturnWeeklyMonthSeriesWithZeroBucketsAndCalculatedIndicators() {
+    void shouldReturnThirtyDailyBucketsIncludingTodayForMonth() {
         UUID projectId = UUID.randomUUID();
-        ZonedDateTime now = saoPaulo(2026, 12, 11, 15, 30);
-        LocalDateTime currentWeek = LocalDateTime.of(2026, 12, 7, 0, 0);
+        // Exemplo do MTD: 14/12/2026 às 11h29 → 15/11 00h até agora, 29 dias completos + hoje parcial.
+        ZonedDateTime now = saoPaulo(2026, 12, 14, 11, 29);
+        LocalDateTime today = LocalDateTime.of(2026, 12, 14, 0, 0);
         Instant lastUpdated = now.toInstant().minusSeconds(3600);
-        when(energyReadingRepository.getIndicators(eq(projectId), any(Instant.class), any(Instant.class), eq("week")))
+        when(energyReadingRepository.getIndicators(eq(projectId), any(Instant.class), any(Instant.class), eq("day")))
                 .thenReturn(new ProjectReadingIndicators(
                         true,
                         lastUpdated,
                         new BigDecimal("10.00000"),
-                        List.of(new ProjectReadingIndicators.Bucket(currentWeek, new BigDecimal("2.34500")))
+                        List.of(new ProjectReadingIndicators.Bucket(today, new BigDecimal("2.34500")))
                 ));
 
         ProjectIndicatorsDTO result = serviceAt(now).getProjectIndicators(projectId, PeriodFilter.MONTH);
 
         assertTrue(result.hasData());
+        assertEquals(ProjectIndicatorsDTO.EnergyUnit.DAY, result.energy().unit());
+        assertEquals(dailyLabels(LocalDateTime.of(2026, 11, 15, 0, 0), 30), labels(result));
+        assertEquals(new BigDecimal("2.35"), result.energy().series().getLast().kwh());
         assertEquals(new BigDecimal("2.35"), result.energy().kwh());
-        assertEquals(ProjectIndicatorsDTO.EnergyUnit.WEEK, result.energy().unit());
         assertEquals(new BigDecimal("1.78"), result.savings().amountBrl());
         assertEquals(new BigDecimal("7.59"), result.savings().accumulatedBrl());
         assertEquals(new BigDecimal("0.21"), result.environmental().co2AvoidedKg());
         assertNotNull(result.lastUpdatedAt());
         assertEquals(lastUpdated, result.lastUpdatedAt().toInstant());
-        assertEquals(new BigDecimal("2.35"), result.energy().series().stream()
-                .map(ProjectIndicatorsDTO.Series::kwh)
-                .reduce(BigDecimal.ZERO, BigDecimal::add));
         assertTrue(result.energy().series().stream().anyMatch(bucket -> bucket.kwh().signum() == 0));
-        assertEquals(currentWeek, labels(result).getLast());
         verify(energyReadingRepository).getIndicators(
-                projectId, saoPaulo(2026, 11, 9, 0, 0).toInstant(), now.toInstant(), "week");
+                projectId, saoPaulo(2026, 11, 15, 0, 0).toInstant(), now.toInstant(), "day");
     }
 
     @Test
@@ -112,20 +115,60 @@ class ProjectIndicatorsServiceTest {
     }
 
     @Test
-    void shouldReturnHourlySeriesFromMidnightUntilCurrentHourForDay() {
+    void shouldReturnTwentyFourHourlyBucketsAlignedToQueryMinuteForDay() {
         UUID projectId = UUID.randomUUID();
-        ZonedDateTime now = saoPaulo(2026, 12, 11, 15, 30);
+        // Exemplo do LTFH: 14/12/2026 às 11h29 → 13/12 11h29 até 14/12 11h29.
+        ZonedDateTime now = saoPaulo(2026, 12, 14, 11, 29);
+        when(energyReadingRepository.getIndicators(eq(projectId), any(Instant.class), any(Instant.class), eq("hour")))
+                .thenReturn(new ProjectReadingIndicators(true, now.toInstant(), BigDecimal.TEN, List.of(
+                        new ProjectReadingIndicators.Bucket(LocalDateTime.of(2026, 12, 13, 12, 0), new BigDecimal("5.00000")),
+                        new ProjectReadingIndicators.Bucket(LocalDateTime.of(2026, 12, 14, 11, 0), new BigDecimal("2.00000"))
+                )));
+
+        ProjectIndicatorsDTO result = serviceAt(now).getProjectIndicators(projectId, PeriodFilter.DAY);
+
+        assertEquals(ProjectIndicatorsDTO.EnergyUnit.HOUR, result.energy().unit());
+        assertEquals(24, result.energy().series().size());
+        assertEquals(LocalDateTime.of(2026, 12, 13, 11, 29), labels(result).getFirst());
+        assertEquals(LocalDateTime.of(2026, 12, 14, 10, 29), labels(result).getLast());
+        // A leitura das 12h de 13/12 cai na barra 11h29–12h29; a das 11h de 14/12, na barra 10h29–11h29.
+        assertEquals(new BigDecimal("5.00"), result.energy().series().getFirst().kwh());
+        assertEquals(new BigDecimal("2.00"), result.energy().series().getLast().kwh());
+        assertEquals(new BigDecimal("7.00"), result.energy().kwh());
+        verify(energyReadingRepository).getIndicators(
+                projectId, saoPaulo(2026, 12, 13, 11, 29).toInstant(), now.toInstant(), "hour");
+    }
+
+    @Test
+    void shouldIgnoreSecondsOfQueryWhenAligningDayBuckets() {
+        UUID projectId = UUID.randomUUID();
+        ZonedDateTime now = ZonedDateTime.of(2026, 12, 14, 11, 29, 47, 123_000_000, SAO_PAULO);
         when(energyReadingRepository.getIndicators(eq(projectId), any(Instant.class), any(Instant.class), eq("hour")))
                 .thenReturn(new ProjectReadingIndicators(true, now.toInstant(), BigDecimal.ONE, List.of()));
 
         ProjectIndicatorsDTO result = serviceAt(now).getProjectIndicators(projectId, PeriodFilter.DAY);
 
-        assertEquals(ProjectIndicatorsDTO.EnergyUnit.HOUR, result.energy().unit());
-        assertEquals(16, result.energy().series().size());
-        assertEquals(LocalDateTime.of(2026, 12, 11, 0, 0), labels(result).getFirst());
-        assertEquals(LocalDateTime.of(2026, 12, 11, 15, 0), labels(result).getLast());
-        verify(energyReadingRepository).getIndicators(
-                projectId, saoPaulo(2026, 12, 11, 0, 0).toInstant(), now.toInstant(), "hour");
+        assertEquals(LocalDateTime.of(2026, 12, 13, 11, 29), labels(result).getFirst());
+        assertEquals(LocalDateTime.of(2026, 12, 14, 10, 29), labels(result).getLast());
+    }
+
+    @Test
+    void shouldLeaveReadingOfHourStartingNowOutOfDayTotals() {
+        UUID projectId = UUID.randomUUID();
+        // Às 12h00 em ponto a janela é [13/12 12h, 14/12 12h): a leitura das 12h de hoje fica de fora.
+        ZonedDateTime now = saoPaulo(2026, 12, 14, 12, 0);
+        when(energyReadingRepository.getIndicators(eq(projectId), any(Instant.class), any(Instant.class), eq("hour")))
+                .thenReturn(new ProjectReadingIndicators(true, now.toInstant(), BigDecimal.TEN, List.of(
+                        new ProjectReadingIndicators.Bucket(LocalDateTime.of(2026, 12, 13, 12, 0), new BigDecimal("1.00000")),
+                        new ProjectReadingIndicators.Bucket(LocalDateTime.of(2026, 12, 14, 12, 0), new BigDecimal("3.00000"))
+                )));
+
+        ProjectIndicatorsDTO result = serviceAt(now).getProjectIndicators(projectId, PeriodFilter.DAY);
+
+        assertEquals(24, result.energy().series().size());
+        assertEquals(LocalDateTime.of(2026, 12, 14, 11, 0), labels(result).getLast());
+        assertEquals(new BigDecimal("1.00"), result.energy().kwh());
+        assertEquals(new BigDecimal("0.76"), result.savings().amountBrl());
     }
 
     @Test
@@ -202,23 +245,17 @@ class ProjectIndicatorsServiceTest {
     void shouldCrossYearBoundaryInMonthSeries() {
         UUID projectId = UUID.randomUUID();
         ZonedDateTime now = saoPaulo(2027, 1, 5, 9, 0);
-        when(energyReadingRepository.getIndicators(eq(projectId), any(Instant.class), any(Instant.class), eq("week")))
+        when(energyReadingRepository.getIndicators(eq(projectId), any(Instant.class), any(Instant.class), eq("day")))
                 .thenReturn(new ProjectReadingIndicators(true, now.toInstant(), BigDecimal.ONE, List.of()));
 
         ProjectIndicatorsDTO result = serviceAt(now).getProjectIndicators(projectId, PeriodFilter.MONTH);
 
-        assertEquals(List.of(
-                LocalDateTime.of(2026, 11, 30, 0, 0),
-                LocalDateTime.of(2026, 12, 7, 0, 0),
-                LocalDateTime.of(2026, 12, 14, 0, 0),
-                LocalDateTime.of(2026, 12, 21, 0, 0),
-                LocalDateTime.of(2026, 12, 28, 0, 0),
-                LocalDateTime.of(2027, 1, 4, 0, 0)
-        ), labels(result));
+        assertEquals(dailyLabels(LocalDateTime.of(2026, 12, 7, 0, 0), 30), labels(result));
+        assertEquals(LocalDateTime.of(2027, 1, 5, 0, 0), labels(result).getLast());
     }
 
     @Test
-    void shouldUseSaoPauloDateRightAfterMidnightAtYearTurn() {
+    void shouldUseSaoPauloTimeRightAfterMidnightAtYearTurnForDay() {
         UUID projectId = UUID.randomUUID();
         ZonedDateTime now = saoPaulo(2027, 1, 1, 0, 30);
         when(energyReadingRepository.getIndicators(eq(projectId), any(Instant.class), any(Instant.class), eq("hour")))
@@ -226,8 +263,10 @@ class ProjectIndicatorsServiceTest {
 
         ProjectIndicatorsDTO result = serviceAt(now).getProjectIndicators(projectId, PeriodFilter.DAY);
 
-        assertEquals(List.of(LocalDateTime.of(2027, 1, 1, 0, 0)), labels(result));
+        assertEquals(24, result.energy().series().size());
+        assertEquals(LocalDateTime.of(2026, 12, 31, 0, 30), labels(result).getFirst());
+        assertEquals(LocalDateTime.of(2026, 12, 31, 23, 30), labels(result).getLast());
         verify(energyReadingRepository).getIndicators(
-                projectId, saoPaulo(2027, 1, 1, 0, 0).toInstant(), now.toInstant(), "hour");
+                projectId, saoPaulo(2026, 12, 31, 0, 30).toInstant(), now.toInstant(), "hour");
     }
 }

@@ -9,14 +9,13 @@ import com.branch_master.ecovolt360.project.application.enums.PeriodFilter;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
-import java.time.DayOfWeek;
-import java.time.Instant;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
-import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -40,10 +39,11 @@ public class ProjectIndicatorsService {
 
     public ProjectIndicatorsDTO getProjectIndicators(UUID projectId, PeriodFilter periodFilter) {
         ZonedDateTime now = ZonedDateTime.now(clock.withZone(BRAZIL_TIMEZONE));
-        ZonedDateTime startingAt = resolveStartingDate(now, periodFilter);
+        LocalDateTime windowStart = resolveWindowStart(now, periodFilter);
+        LocalDateTime lastBucket = resolveLastBucket(now, windowStart, periodFilter);
         ProjectReadingIndicators indicators = energyReadingRepository.getIndicators(
                 projectId,
-                startingAt.toInstant(),
+                windowStart.atZone(BRAZIL_TIMEZONE).toInstant(),
                 now.toInstant(),
                 databaseBucketUnit(periodFilter)
         );
@@ -52,12 +52,12 @@ public class ProjectIndicatorsService {
             return emptyIndicators(projectId, periodFilter);
         }
 
-        Map<LocalDateTime, BigDecimal> buckets = new TreeMap<>();
-        indicators.series().forEach(bucket -> buckets.put(bucket.label(), bucket.kwh()));
-        ArrayList<ProjectIndicatorsDTO.Series> series = fillSeries(startingAt, now, periodFilter, buckets);
+        Map<LocalDateTime, BigDecimal> buckets = groupIntoBuckets(
+                indicators.series(), windowStart, lastBucket, periodFilter);
+        ArrayList<ProjectIndicatorsDTO.Series> series = fillSeries(windowStart, lastBucket, periodFilter, buckets);
 
-        BigDecimal unroundedPeriodKwh = indicators.series().stream()
-                .map(ProjectReadingIndicators.Bucket::kwh)
+        // Só o que caiu em alguma barra entra nos totais, para economia e CO2 baterem com o gráfico.
+        BigDecimal unroundedPeriodKwh = buckets.values().stream()
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal periodKwh = series.stream()
                 .map(ProjectIndicatorsDTO.Series::kwh)
@@ -106,28 +106,60 @@ public class ProjectIndicatorsService {
         );
     }
 
-    /** A janela começa no início do primeiro bucket, para que o primeiro ponto da série não fique parcial. */
-    private ZonedDateTime resolveStartingDate(ZonedDateTime now, PeriodFilter periodFilter) {
-        ZonedDateTime windowStart = switch (periodFilter) {
-            case DAY -> now;
-            case WEEK -> now.minusWeeks(1);
-            case MONTH -> now.minusDays(30);
-            case YEAR -> now.minusYears(1);
+    /**
+     * Início da primeira barra, no horário de Brasília.
+     * DAY: exatamente 24h antes do minuto da consulta (ex. 14/12 11h29 → 13/12 11h29).
+     * MONTH: 00h de 29 dias atrás, para dar 30 barras diárias contando hoje.
+     * WEEK e YEAR: início do primeiro dia/mês da janela, para o primeiro ponto não ficar parcial.
+     */
+    private LocalDateTime resolveWindowStart(ZonedDateTime now, PeriodFilter periodFilter) {
+        LocalDateTime localNow = now.toLocalDateTime();
+        return switch (periodFilter) {
+            case DAY -> localNow.truncatedTo(ChronoUnit.MINUTES).minusHours(24);
+            case WEEK -> localNow.minusWeeks(1).toLocalDate().atStartOfDay();
+            case MONTH -> localNow.toLocalDate().minusDays(29).atStartOfDay();
+            case YEAR -> localNow.minusYears(1).withDayOfMonth(1).toLocalDate().atStartOfDay();
         };
-        LocalDateTime firstBucket = periodFilter == PeriodFilter.DAY
-                ? windowStart.toLocalDate().atStartOfDay()
-                : bucketStart(windowStart.toLocalDateTime(), periodFilter);
-        return firstBucket.atZone(BRAZIL_TIMEZONE);
+    }
+
+    /** DAY tem sempre 24 barras; nos demais a última barra é a que contém o instante da consulta (parcial). */
+    private LocalDateTime resolveLastBucket(ZonedDateTime now, LocalDateTime windowStart, PeriodFilter periodFilter) {
+        return periodFilter == PeriodFilter.DAY
+                ? windowStart.plusHours(23)
+                : bucketStart(now.toLocalDateTime(), windowStart, periodFilter);
+    }
+
+    /**
+     * Redistribui os buckets do banco nas barras da série. No DAY o banco agrupa por hora cheia
+     * (as leituras são horárias, read_at = início da hora) e cada leitura vai para a barra de 1h,
+     * alinhada ao minuto da consulta, em que ela começa. Buckets fora da janela são descartados.
+     */
+    private Map<LocalDateTime, BigDecimal> groupIntoBuckets(
+            List<ProjectReadingIndicators.Bucket> databaseBuckets,
+            LocalDateTime windowStart,
+            LocalDateTime lastBucket,
+            PeriodFilter periodFilter
+    ) {
+        Map<LocalDateTime, BigDecimal> buckets = new TreeMap<>();
+        for (ProjectReadingIndicators.Bucket bucket : databaseBuckets) {
+            if (bucket.label().isBefore(windowStart)) {
+                continue;
+            }
+            LocalDateTime key = bucketStart(bucket.label(), windowStart, periodFilter);
+            if (!key.isAfter(lastBucket)) {
+                buckets.merge(key, bucket.kwh(), BigDecimal::add);
+            }
+        }
+        return buckets;
     }
 
     private ArrayList<ProjectIndicatorsDTO.Series> fillSeries(
-            ZonedDateTime startingAt,
-            ZonedDateTime now,
+            LocalDateTime windowStart,
+            LocalDateTime lastBucket,
             PeriodFilter periodFilter,
             Map<LocalDateTime, BigDecimal> buckets
     ) {
-        LocalDateTime cursor = bucketStart(startingAt.toLocalDateTime(), periodFilter);
-        LocalDateTime lastBucket = bucketStart(now.toLocalDateTime(), periodFilter);
+        LocalDateTime cursor = windowStart;
         ArrayList<ProjectIndicatorsDTO.Series> result = new ArrayList<>();
 
         while (!cursor.isAfter(lastBucket)) {
@@ -139,13 +171,11 @@ public class ProjectIndicatorsService {
         return result;
     }
 
-    private LocalDateTime bucketStart(LocalDateTime dateTime, PeriodFilter periodFilter) {
+    private LocalDateTime bucketStart(LocalDateTime dateTime, LocalDateTime windowStart, PeriodFilter periodFilter) {
         return switch (periodFilter) {
-            case DAY -> dateTime.truncatedTo(ChronoUnit.HOURS);
-            case WEEK -> dateTime.toLocalDate().atStartOfDay();
-            case MONTH -> dateTime.toLocalDate()
-                    .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-                    .atStartOfDay();
+            case DAY -> windowStart.plusHours(
+                    Math.floorDiv(Duration.between(windowStart, dateTime).toMinutes(), 60));
+            case WEEK, MONTH -> dateTime.toLocalDate().atStartOfDay();
             case YEAR -> dateTime.withDayOfMonth(1).toLocalDate().atStartOfDay();
         };
     }
@@ -153,8 +183,7 @@ public class ProjectIndicatorsService {
     private LocalDateTime nextBucket(LocalDateTime dateTime, PeriodFilter periodFilter) {
         return switch (periodFilter) {
             case DAY -> dateTime.plusHours(1);
-            case WEEK -> dateTime.plusDays(1);
-            case MONTH -> dateTime.plusWeeks(1);
+            case WEEK, MONTH -> dateTime.plusDays(1);
             case YEAR -> dateTime.plusMonths(1);
         };
     }
@@ -162,8 +191,7 @@ public class ProjectIndicatorsService {
     private String databaseBucketUnit(PeriodFilter periodFilter) {
         return switch (periodFilter) {
             case DAY -> "hour";
-            case WEEK -> "day";
-            case MONTH -> "week";
+            case WEEK, MONTH -> "day";
             case YEAR -> "month";
         };
     }
@@ -171,8 +199,7 @@ public class ProjectIndicatorsService {
     private EnergyUnit energyUnit(PeriodFilter periodFilter) {
         return switch (periodFilter) {
             case DAY -> EnergyUnit.HOUR;
-            case WEEK -> EnergyUnit.DAY;
-            case MONTH -> EnergyUnit.WEEK;
+            case WEEK, MONTH -> EnergyUnit.DAY;
             case YEAR -> EnergyUnit.MONTH;
         };
     }
