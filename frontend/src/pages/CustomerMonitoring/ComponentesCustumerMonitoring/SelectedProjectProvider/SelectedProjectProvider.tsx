@@ -5,6 +5,7 @@ import {
   SelectedProjectContext,
   type SelectedProjectContextValue,
 } from "./selectedProjectContext";
+import { DEFAULT_MONITORING_PERIOD, type MonitoringPeriod } from "./monitoringPeriod";
 
 type SelectedProjectProviderProps = {
   children: ReactNode;
@@ -14,6 +15,7 @@ function SelectedProjectProvider({ children }: SelectedProjectProviderProps) {
   const { projects, error, loading } = useCustomerProjects();
   // "Todos" é o padrão.
   const [chosenValue, setChosenValue] = useState<string>(ALL_PROJECTS);
+  const [period, setPeriod] = useState<MonitoringPeriod>(DEFAULT_MONITORING_PERIOD);
 
   const value = useMemo<SelectedProjectContextValue>(() => {
     const showAllOption = projects.length > 1;
@@ -36,10 +38,12 @@ function SelectedProjectProvider({ children }: SelectedProjectProviderProps) {
       isAllSelected: projects.length > 1 && selectedValue === ALL_PROJECTS,
       showAllOption,
       selectProject: setChosenValue,
+      period,
+      selectPeriod: setPeriod,
       loading,
       error,
     };
-  }, [projects, chosenValue, loading, error]);
+  }, [projects, chosenValue, period, loading, error]);
 
   return (
     <SelectedProjectContext.Provider value={value}>

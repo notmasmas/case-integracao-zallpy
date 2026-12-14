@@ -1,20 +1,34 @@
 import { useMemo } from "react";
 import { Box, Flex, Text } from "@chakra-ui/react";
-import { useProjectIndicators } from "../../../../api/projects";
-import { getConsolidatedMonitoringMock } from "../../customerMonitoring.mock";
+import { useProjectIndicators, type ProjectIndicatorsPeriod } from "../../../../api/projects";
 import DailyGenerationChart, {
-  type DailyGenerationDay,
   type DailyGenerationSeries,
+  type GenerationPoint,
 } from "../DailyGenerationChart/DailyGenerationChart";
 import EnergyGeneratedCard from "../EnergyGeneratedCard/EnergyGeneratedCard";
+import { monitoringPeriodOption } from "../SelectedProjectProvider/monitoringPeriod";
 import { useSelectedProject } from "../SelectedProjectProvider/selectedProjectContext";
-import { useProjectMonitoring } from "./useProjectMonitoring";
+import {
+  buildGenerationPoints,
+  currentBucketLabels,
+  generationTitles,
+  type EnergyUnit,
+} from "./generationPoints";
+import { useGenerationIndicators } from "./useGenerationIndicators";
 import styles from "./MonitoringCharts.module.css";
 
+// Tamanho de cada barra que a API devolve para cada período.
+const unitByPeriod: Record<ProjectIndicatorsPeriod, EnergyUnit> = {
+  DAY: "HOUR",
+  WEEK: "DAY",
+  MONTH: "WEEK",
+  YEAR: "MONTH",
+};
+
 type ChartData = {
-  days: DailyGenerationDay[];
+  unit: EnergyUnit;
+  points: GenerationPoint[];
   series: DailyGenerationSeries[];
-  periodLabel: string;
 };
 
 function MonitoringCharts() {
@@ -22,53 +36,49 @@ function MonitoringCharts() {
     projects,
     selectedProject,
     isAllSelected,
+    period,
     loading: loadingProjects,
   } = useSelectedProject();
-  const { data, error, loading } = useProjectMonitoring(
-    selectedProject?.id ?? null,
+  const periodOption = monitoringPeriodOption(period);
+
+  // "Todos": todos os projetos do cliente; senão, só o selecionado.
+  const chartProjects = useMemo(
+    () => (isAllSelected ? projects : selectedProject ? [selectedProject] : []),
+    [isAllSelected, projects, selectedProject],
   );
+  const projectIds = useMemo(
+    () => chartProjects.map((project) => project.id),
+    [chartProjects],
+  );
+  const generation = useGenerationIndicators(projectIds, periodOption.apiPeriod);
   // Total do card "Energia gerada": energy.kwh de period=MONTH (≈ últimos 30 dias).
   const indicators = useProjectIndicators(selectedProject?.id ?? null, "MONTH");
 
   const chartData = useMemo<ChartData | null>(() => {
-    if (isAllSelected) {
-      // "Todos": barras empilhadas por projeto. Mock até a SCRUM-183.
-      const consolidated = getConsolidatedMonitoringMock(projects).dailyGeneration;
-      return {
-        periodLabel: consolidated.periodLabel,
-        series: consolidated.projects.map((project) => ({
-          key: project.projectId,
-          label: project.projectName,
-        })),
-        days: consolidated.days.map((day) => ({
-          day: day.day,
-          totalKwh: day.totalKwh,
-          valuesKwh: day.projectsKwh,
-        })),
-      };
-    }
-
-    if (!data || !selectedProject) {
+    const byProject = generation.byProject;
+    if (!byProject) {
       return null;
     }
 
-    return {
-      periodLabel: data.dailyGeneration.periodLabel,
-      series: [{ key: selectedProject.id, label: selectedProject.name }],
-      days: data.dailyGeneration.days.map((day) => ({
-        day: day.day,
-        totalKwh: day.kwh,
-        valuesKwh: { [selectedProject.id]: day.kwh },
-      })),
-    };
-  }, [isAllSelected, projects, data, selectedProject]);
+    const withIndicators = chartProjects
+      .filter((project) => byProject[project.id])
+      .map((project) => ({ id: project.id, indicators: byProject[project.id] }));
+    const unit =
+      withIndicators[0]?.indicators.energy.unit ?? unitByPeriod[periodOption.apiPeriod];
 
-  if (loadingProjects || (!isAllSelected && loading)) {
+    return {
+      unit,
+      points: buildGenerationPoints(withIndicators, unit),
+      series: chartProjects.map((project) => ({ key: project.id, label: project.name })),
+    };
+  }, [generation.byProject, chartProjects, periodOption.apiPeriod]);
+
+  if (loadingProjects || generation.loading) {
     return <Text className={styles.status}>Carregando gráficos...</Text>;
   }
 
-  if (!isAllSelected && error) {
-    return <Text className={styles.status}>{error}</Text>;
+  if (generation.error) {
+    return <Text className={styles.status}>{generation.error}</Text>;
   }
 
   if (!chartData) {
@@ -79,9 +89,11 @@ function MonitoringCharts() {
     <Flex className={styles.charts}>
       <Box className={styles.chart}>
         <DailyGenerationChart
-          days={chartData.days}
+          title={generationTitles[chartData.unit]}
+          points={chartData.points}
           series={chartData.series}
-          periodLabel={chartData.periodLabel}
+          legendLabel={`Geração simulada · ${periodOption.description}`}
+          currentLabel={currentBucketLabels[chartData.unit]}
         />
       </Box>
       {/* "Todos" ainda não tem dado consolidado no backend (SCRUM-183). */}

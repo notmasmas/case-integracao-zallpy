@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import type { CustomerProject } from "../../../../api/projects";
+import type { MonitoringPeriod } from "./monitoringPeriod";
 
 /** Valor da opção "Todos" no seletor de projeto. */
 export const ALL_PROJECTS = "all";
@@ -15,6 +16,9 @@ export type SelectedProjectContextValue = {
   /** "Todos" só aparece quando o cliente tem mais de um projeto. */
   showAllOption: boolean;
   selectProject: (value: string) => void;
+  /** Período do filtro (LTFH, MTD, YTD), compartilhado entre filtros e gráficos. */
+  period: MonitoringPeriod;
+  selectPeriod: (period: MonitoringPeriod) => void;
   loading: boolean;
   error: string | null;
 };

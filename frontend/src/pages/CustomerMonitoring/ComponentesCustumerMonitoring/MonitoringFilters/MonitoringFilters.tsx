@@ -1,27 +1,24 @@
-import { useState } from "react";
 import { Box, chakra, Flex, NativeSelect, Text } from "@chakra-ui/react";
 import { PiCaretDown } from "react-icons/pi";
 import {
   ALL_PROJECTS,
   useSelectedProject,
 } from "../SelectedProjectProvider/selectedProjectContext";
+import { monitoringPeriodOptions } from "../SelectedProjectProvider/monitoringPeriod";
 import { formatCurrentMonthRange } from "./currentMonthRange";
 import styles from "./MonitoringFilters.module.css";
 
-type MonitoringPeriod = "day" | "month" | "year";
-
-const periodOptions: { value: MonitoringPeriod; label: string }[] = [
-  { value: "day", label: "Hoje" },
-  { value: "month", label: "Mês" },
-  { value: "year", label: "Ano" },
-];
-
-// Os períodos ainda são apenas visuais: não filtram nenhum dado.
-
 function MonitoringFilters() {
-  const { projects, selectedValue, showAllOption, selectProject, loading, error } =
-    useSelectedProject();
-  const [period, setPeriod] = useState<MonitoringPeriod>("month");
+  const {
+    projects,
+    selectedValue,
+    showAllOption,
+    selectProject,
+    period,
+    selectPeriod,
+    loading,
+    error,
+  } = useSelectedProject();
 
   const placeholder = loading
     ? "Carregando projetos..."
@@ -77,13 +74,15 @@ function MonitoringFilters() {
           aria-labelledby="monitoring-period"
           className={styles.tabs}
         >
-          {periodOptions.map((option) => (
+          {monitoringPeriodOptions.map((option) => (
             <chakra.button
               key={option.value}
               type="button"
               aria-pressed={period === option.value}
+              data-tooltip={option.description}
+              aria-label={`${option.label} (${option.description})`}
               className={styles.tab}
-              onClick={() => setPeriod(option.value)}
+              onClick={() => selectPeriod(option.value)}
             >
               {option.label}
             </chakra.button>

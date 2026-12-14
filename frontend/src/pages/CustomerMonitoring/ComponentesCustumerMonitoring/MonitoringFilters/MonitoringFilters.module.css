@@ -64,6 +64,34 @@
   line-height: 20px;
   color: var(--color-text-gray-primary);
   cursor: pointer;
+  position: relative;
+}
+
+/* Tooltip instantâneo com a descrição da sigla (o title nativo tem atraso). */
+.tab::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  border-radius: 4px;
+  background-color: #424242;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  z-index: 10;
+}
+
+.tab:hover::after,
+.tab:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
 }
 
 .tab[aria-pressed="true"] {
