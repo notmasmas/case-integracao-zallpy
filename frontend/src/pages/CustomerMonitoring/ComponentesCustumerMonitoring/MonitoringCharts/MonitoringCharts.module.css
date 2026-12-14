@@ -1,11 +1,12 @@
 .charts {
   flex-direction: column;
   gap: 24px;
+  width: 100%;
 }
 
 .chart {
   min-width: 0;
-  max-width: 704px;
+  width: 100%;
 }
 
 .status {
@@ -18,10 +19,10 @@
 @media (min-width: 64rem) {
   .charts {
     flex-direction: row;
-    align-items: flex-start;
+    align-items: stretch;
   }
 
   .chart {
-    flex: 0 1 704px;
+    flex: 3 1 0;
   }
 }

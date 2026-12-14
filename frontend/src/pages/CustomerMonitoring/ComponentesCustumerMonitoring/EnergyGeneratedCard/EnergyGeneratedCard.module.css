@@ -44,7 +44,8 @@
 
 @media (min-width: 64rem) {
   .card {
-    width: 280px;
+    flex: 1 1 0;
+    min-width: 0;
     min-height: 200px;
   }
 }
