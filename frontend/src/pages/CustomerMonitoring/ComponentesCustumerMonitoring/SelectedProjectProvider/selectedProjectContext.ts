@@ -1,10 +1,20 @@
 import { createContext, useContext } from "react";
 import type { CustomerProject } from "../../../../api/projects";
 
+/** Valor da opção "Todos" no seletor de projeto. */
+export const ALL_PROJECTS = "all";
+
 export type SelectedProjectContextValue = {
   projects: CustomerProject[];
+  /** Valor atual do seletor: ALL_PROJECTS ou o id de um projeto. */
+  selectedValue: string;
+  /** Projeto escolhido; null quando "Todos" está selecionado ou não há projetos. */
   selectedProject: CustomerProject | null;
-  selectProject: (projectId: string) => void;
+  /** true quando "Todos" está selecionado. */
+  isAllSelected: boolean;
+  /** "Todos" só aparece quando o cliente tem mais de um projeto. */
+  showAllOption: boolean;
+  selectProject: (value: string) => void;
   loading: boolean;
   error: string | null;
 };

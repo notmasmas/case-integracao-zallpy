@@ -10,7 +10,7 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
-  max-width: 1120px;
+  width: 100%;
   padding-block: 8px 24px;
   font-family: var(--font-family);
 }
@@ -83,6 +83,6 @@
   }
 
   .tags {
-    width: 286px;
+    align-items: flex-end;
   }
 }

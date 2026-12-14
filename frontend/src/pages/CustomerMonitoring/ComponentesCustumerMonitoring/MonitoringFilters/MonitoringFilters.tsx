@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { Box, chakra, Flex, NativeSelect, Text } from "@chakra-ui/react";
 import { PiCaretDown } from "react-icons/pi";
-import { useSelectedProject } from "../SelectedProjectProvider/selectedProjectContext";
+import {
+  ALL_PROJECTS,
+  useSelectedProject,
+} from "../SelectedProjectProvider/selectedProjectContext";
+import { formatCurrentMonthRange } from "./currentMonthRange";
 import styles from "./MonitoringFilters.module.css";
 
 type MonitoringPeriod = "day" | "month" | "year";
@@ -13,10 +17,9 @@ const periodOptions: { value: MonitoringPeriod; label: string }[] = [
 ];
 
 // Os períodos ainda são apenas visuais: não filtram nenhum dado.
-const periodRangeLabel = "01 a 30 de novembro de 2026";
 
 function MonitoringFilters() {
-  const { projects, selectedProject, selectProject, loading, error } =
+  const { projects, selectedValue, showAllOption, selectProject, loading, error } =
     useSelectedProject();
   const [period, setPeriod] = useState<MonitoringPeriod>("month");
 
@@ -41,15 +44,20 @@ function MonitoringFilters() {
           <NativeSelect.Field
             id="monitoring-project"
             className={styles.select}
-            value={selectedProject?.id ?? ""}
+            value={hasProjects ? selectedValue : ""}
             onChange={(event) => selectProject(event.currentTarget.value)}
           >
             {hasProjects ? (
-              projects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name}
-                </option>
-              ))
+              <>
+                {showAllOption ? (
+                  <option value={ALL_PROJECTS}>Todos</option>
+                ) : null}
+                {projects.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.name}
+                  </option>
+                ))}
+              </>
             ) : (
               <option value="">{placeholder}</option>
             )}
@@ -83,7 +91,7 @@ function MonitoringFilters() {
         </Flex>
       </Box>
 
-      <Text className={styles.periodRange}>{periodRangeLabel}</Text>
+      <Text className={styles.periodRange}>{formatCurrentMonthRange()}</Text>
     </Flex>
   );
 }

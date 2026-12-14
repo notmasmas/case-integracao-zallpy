@@ -1,10 +1,9 @@
 import { Box, Flex, Heading, Text } from "@chakra-ui/react";
+import LastUpdateTag from "./ComponentesCustumerMonitoring/LastUpdateTag/LastUpdateTag";
 import MonitoringCharts from "./ComponentesCustumerMonitoring/MonitoringCharts/MonitoringCharts";
 import MonitoringFilters from "./ComponentesCustumerMonitoring/MonitoringFilters/MonitoringFilters";
 import SelectedProjectProvider from "./ComponentesCustumerMonitoring/SelectedProjectProvider/SelectedProjectProvider";
 import styles from "./CustomerMonitoring.module.css";
-
-const lastUpdate = "09/12/2026 às 11:05";
 
 function CustomerMonitoring() {
   return (
@@ -24,9 +23,7 @@ function CustomerMonitoring() {
           </Box>
 
           <Flex className={styles.tags}>
-            <Text as="span" className={`${styles.tag} ${styles.tagNeutral}`}>
-              Última atualização: {lastUpdate}
-            </Text>
+            <LastUpdateTag className={`${styles.tag} ${styles.tagNeutral}`} />
             <Text as="span" className={`${styles.tag} ${styles.tagInfo}`}>
               Dados simulados · Fonte: PVGIS
             </Text>

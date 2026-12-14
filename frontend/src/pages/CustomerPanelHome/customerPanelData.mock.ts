@@ -1,3 +1,4 @@
+import { paths } from "../../routes/routes";
 import { LuCheck, LuLeaf, LuSun, LuTrendingUp } from "react-icons/lu";
 
 export type CustomerSummaryIcon = typeof LuTrendingUp;
@@ -9,6 +10,7 @@ export type CustomerSummaryCard = {
   unit: string;
   description: string;
   icon: CustomerSummaryIcon;
+  href?: string;
 };
 
 export const customerSummaryMock: CustomerSummaryCard[] = [
@@ -19,6 +21,7 @@ export const customerSummaryMock: CustomerSummaryCard[] = [
     unit: "",
     description: "+ R$ 1.178,00 economizados neste mês",
     icon: LuTrendingUp,
+    href: paths.customer.monitoring,
   },
   {
     id: "environmental-impact",
@@ -27,6 +30,7 @@ export const customerSummaryMock: CustomerSummaryCard[] = [
     unit: "kg CO₂",
     description: "Equivale a 476 árvores salvas",
     icon: LuLeaf,
+    href: paths.customer.monitoring,
   },
   {
     id: "generated-energy",
@@ -35,6 +39,7 @@ export const customerSummaryMock: CustomerSummaryCard[] = [
     unit: "kWh",
     description: "Gerados hoje",
     icon: LuSun,
+    href: paths.customer.monitoring,
   },
   {
     id: "tickets",

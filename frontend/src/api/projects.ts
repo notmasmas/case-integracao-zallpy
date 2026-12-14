@@ -46,6 +46,126 @@ export async function listCustomerProjects(): Promise<CustomerProject[]> {
   return response.data;
 }
 
+export type ProjectIndicatorsPeriod = "DAY" | "WEEK" | "MONTH" | "YEAR";
+
+// Espelha o ProjectIndicatorsDTO de GET /projects/{projectId}/indicators.
+export type ProjectIndicators = {
+  projectId: string;
+  period: ProjectIndicatorsPeriod;
+  hasData: boolean;
+  /** ISO-8601 com offset (fuso America/Sao_Paulo) ou null quando não há leituras. */
+  lastUpdatedAt: string | null;
+  source: string;
+  simulated: boolean;
+  energy: {
+    kwh: number;
+    unit: "HOUR" | "DAY" | "WEEK" | "MONTH";
+    series: { label: string; kwh: number }[];
+  };
+  savings: {
+    amountBrl: number;
+    accumulatedBrl: number;
+    tariffBrlPerKwh: number;
+    estimated: boolean;
+  };
+  environmental: {
+    co2AvoidedKg: number;
+    treesEquivalent: number;
+    emissionFactorKgPerKwh: number;
+    estimated: boolean;
+  };
+};
+
+export async function getProjectIndicators(
+  projectId: string,
+  period: ProjectIndicatorsPeriod,
+): Promise<ProjectIndicators> {
+  const response = await api.get<ProjectIndicators>(
+    `/projects/${projectId}/indicators`,
+    { params: { period } },
+  );
+  return response.data;
+}
+
+type ProjectIndicatorsState = {
+  key: string | null;
+  indicators: ProjectIndicators | null;
+  error: string | null;
+};
+
+export function useProjectIndicators(
+  projectId: string | null,
+  period: ProjectIndicatorsPeriod,
+) {
+  const [state, setState] = useState<ProjectIndicatorsState>({
+    key: null,
+    indicators: null,
+    error: null,
+  });
+  const key = projectId ? `${projectId}:${period}` : null;
+
+  useEffect(() => {
+    if (!projectId || !key) {
+      return;
+    }
+
+    let active = true;
+
+    getProjectIndicators(projectId, period)
+      .then((indicators) => {
+        if (active) {
+          setState({ key, indicators, error: null });
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setState({
+            key,
+            indicators: null,
+            error: "Não foi possível carregar os indicadores do projeto.",
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [projectId, period, key]);
+
+  const isCurrent = key !== null && state.key === key;
+
+  return {
+    indicators: isCurrent ? state.indicators : null,
+    error: isCurrent ? state.error : null,
+    loading: key !== null && !isCurrent,
+  };
+}
+
+const lastUpdateDateFormat = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  timeZone: "America/Sao_Paulo",
+});
+
+const lastUpdateTimeFormat = new Intl.DateTimeFormat("pt-BR", {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "America/Sao_Paulo",
+});
+
+/** Formata o lastUpdatedAt da API como "dd/MM/yyyy às HH:mm" (horário de Brasília). */
+export function formatLastUpdate(lastUpdatedAt: string): string | null {
+  // Remove um eventual sufixo de zona "[America/Sao_Paulo]" do ZonedDateTime.
+  const date = new Date(lastUpdatedAt.replace(/\[.*\]$/, ""));
+
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+
+  return `${lastUpdateDateFormat.format(date)} às ${lastUpdateTimeFormat.format(date)}`;
+}
+
 export function useCustomerProjects() {
   const [projects, setProjects] = useState<CustomerProject[]>([]);
   const [error, setError] = useState<string | null>(null);

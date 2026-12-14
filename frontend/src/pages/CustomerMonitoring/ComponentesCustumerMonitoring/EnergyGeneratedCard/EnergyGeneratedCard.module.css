@@ -1,0 +1,50 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  padding: 21px 24px;
+  border-radius: 12px;
+  background-color: var(--color-surface-white);
+  font-family: var(--font-family);
+}
+
+.header {
+  align-items: center;
+  gap: 8px;
+}
+
+.icon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  color: #0a0a0a;
+}
+
+.title {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: #0a0a0a;
+}
+
+.value {
+  margin-top: 12px;
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 32px;
+  color: #0a0a0a;
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: #616161;
+}
+
+@media (min-width: 64rem) {
+  .card {
+    width: 280px;
+    min-height: 200px;
+  }
+}
