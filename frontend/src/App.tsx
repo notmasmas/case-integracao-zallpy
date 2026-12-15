@@ -15,6 +15,7 @@ import CustomerPanelHome from "./pages/CustomerPanelHome/CustomerPanelHome";
 import TicketsQueue from "./pages/TicketsQueue/TicketsQueue";
 import SupportScorePage from "./pages/SupportScorePage/SupportScorePage";
 import ManagerPanelHome from "./pages/ManagerPanelHome/ManagerPanelHome";
+import ManagerTickets from "./pages/ManagerTickets/ManagerTickets";
 import FaqRoute from "./routes/FaqRoute";
 import PanelFaqPage from "./pages/PanelFaqPage/PanelFaqPage";
 
@@ -70,7 +71,7 @@ function App() {
                 />
                 <Route
                   path={paths.manager.tickets}
-                  element={<ManagerPanelHome />}
+                  element={<ManagerTickets />}
                 />
               </Route>
             </Route>

@@ -1,13 +1,18 @@
 package com.branch_master.ecovolt360.ticket.infrastructure.persistence;
 
 import com.branch_master.ecovolt360.ticket.application.dto.MetricsDTO;
+import com.branch_master.ecovolt360.ticket.application.dto.TicketFilter;
 import com.branch_master.ecovolt360.ticket.domain.entity.Ticket;
 import com.branch_master.ecovolt360.ticket.domain.entity.TicketCategory;
 import com.branch_master.ecovolt360.ticket.domain.entity.TicketStatus;
 import com.branch_master.ecovolt360.ticket.domain.repository.TicketRepository;
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Repository;
 
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,6 +34,23 @@ public class JpaTicketRepository implements TicketRepository {
     @Override
     public List<Ticket> findAll() {
         return repository.findAll();
+    }
+
+    @Override
+    public List<Ticket> findByFilter(TicketFilter filter) {
+        Specification<Ticket> specification = (root, query, builder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (filter.status() != null) {
+                predicates.add(builder.equal(root.get("status"), filter.status()));
+            }
+            if (filter.unassigned()) {
+                predicates.add(builder.isNull(root.get("supportId")));
+            } else if (filter.supportId() != null) {
+                predicates.add(builder.equal(root.get("supportId"), filter.supportId()));
+            }
+            return builder.and(predicates.toArray(Predicate[]::new));
+        };
+        return repository.findAll(specification, Sort.by(Sort.Direction.DESC, "createdAt"));
     }
 
     @Override

@@ -8,20 +8,90 @@ import com.branch_master.ecovolt360.ticket.application.exception.TicketClosedExc
 import com.branch_master.ecovolt360.ticket.application.exception.TicketNotAssignedToSupportException;
 import com.branch_master.ecovolt360.ticket.application.exception.TicketNotEvaluatedException;
 import com.branch_master.ecovolt360.ticket.application.exception.TicketNotFoundException;
+import com.branch_master.ecovolt360.ticket.application.exception.InvalidTicketFilterException;
 import com.branch_master.ecovolt360.ticket.presentation.controller.CustomerTicketController;
+import com.branch_master.ecovolt360.ticket.presentation.controller.ManagerTicketController;
 import com.branch_master.ecovolt360.ticket.presentation.controller.SupportTicketController;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Path;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-@RestControllerAdvice(assignableTypes = {CustomerTicketController.class, SupportTicketController.class})
+// Antes do ManagerTicketExceptionHandler, cujo handler de Exception pegaria tudo (D7).
+@RestControllerAdvice(assignableTypes = {
+        CustomerTicketController.class,
+        SupportTicketController.class,
+        ManagerTicketController.class
+})
+@Order(Ordered.LOWEST_PRECEDENCE - 1)
 public class TicketExceptionHandler {
+
+    private static final String INVALID_VALUE = "Valor inválido.";
+
+    @ExceptionHandler(InvalidTicketFilterException.class)
+    public ResponseEntity<ApiError> handleInvalidFilter(InvalidTicketFilterException exception) {
+        ApiError error = new ApiError(
+                "INVALID_FILTER",
+                "Verifique os filtros informados.",
+                Map.of(exception.field(), exception.getMessage())
+        );
+
+        return ResponseEntity.badRequest().body(error);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> handleTypeMismatch(MethodArgumentTypeMismatchException exception) {
+        return invalidParameters(Map.of(exception.getName(), INVALID_VALUE));
+    }
+
+    // Aplicação real: o @Validated da classe valida via AOP e lança ConstraintViolationException.
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ApiError> handleConstraintViolation(ConstraintViolationException exception) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        exception.getConstraintViolations().forEach(violation ->
+                fieldErrors.putIfAbsent(lastNodeName(violation.getPropertyPath()), INVALID_VALUE)
+        );
+        return invalidParameters(fieldErrors);
+    }
+
+    // Validação embutida do Spring MVC (controller sem @Validated na classe) lança esta exceção.
+    // Hoje os três controllers usam @Validated; o handler garante ApiError se isso mudar.
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ApiError> handleHandlerMethodValidation(HandlerMethodValidationException exception) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        exception.getParameterValidationResults().forEach(result -> {
+            String name = result.getMethodParameter().getParameterName();
+            fieldErrors.putIfAbsent(name == null ? "parameter" : name, INVALID_VALUE);
+        });
+        return invalidParameters(fieldErrors);
+    }
+
+    private ResponseEntity<ApiError> invalidParameters(Map<String, String> fieldErrors) {
+        ApiError error = new ApiError("INVALID_PARAMETER", "Verifique os parâmetros informados.", fieldErrors);
+
+        return ResponseEntity.badRequest().body(error);
+    }
+
+    private static String lastNodeName(Path path) {
+        String name = "parameter";
+        for (Path.Node node : path) {
+            if (node.getName() != null) {
+                name = node.getName();
+            }
+        }
+        return name;
+    }
 
     @ExceptionHandler(TicketNotFoundException.class)
     public ResponseEntity<ApiError> handleTicketNotFound(TicketNotFoundException exception) {
