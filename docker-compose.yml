@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:latest
+    image: postgres:18
     container_name: ecovolt-postgres
     environment:
       POSTGRES_DB: ${DB_NAME}

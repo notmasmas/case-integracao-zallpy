@@ -42,7 +42,7 @@ Contexto sem o perfil demo.
 
 | Dependência | Tipo | Comportamento simulado |
 |---|---|---|
-| PasswordVerifier / TokenIssuer | MockitoBean | Contexto Spring, não exercitados |
+| PvgisProperties / PvgisImportService | Autowired real | Beans do contexto, sem substituição de ports de auth |
 
 ---
 

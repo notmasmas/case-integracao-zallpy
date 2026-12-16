@@ -48,7 +48,6 @@ Projeto antigo sem dados solares e projeto inexistente.
 | Dependência | Tipo | Comportamento simulado |
 |---|---|---|
 | SolarSystemRepository | Autowired real | Adaptador JDBC |
-| PasswordVerifier / TokenIssuer | MockitoBean | Contexto Spring, não exercitados |
 
 ---
 
