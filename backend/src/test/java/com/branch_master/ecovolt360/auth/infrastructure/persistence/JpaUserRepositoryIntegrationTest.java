@@ -1,14 +1,11 @@
 package com.branch_master.ecovolt360.auth.infrastructure.persistence;
 
+import com.branch_master.ecovolt360.AbstractIntegrationTest;
 import com.branch_master.ecovolt360.auth.domain.entity.User;
 import com.branch_master.ecovolt360.auth.domain.repository.UserRepository;
 import com.branch_master.ecovolt360.auth.domain.entity.Role;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import com.branch_master.ecovolt360.auth.application.port.PasswordVerifier;
-import com.branch_master.ecovolt360.auth.application.port.TokenIssuer;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,20 +16,13 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@SpringBootTest(properties = "spring.flyway.enabled=false")
-class JpaUserRepositoryIntegrationTest {
+class JpaUserRepositoryIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private UserRepository userRepository;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
-    @MockitoBean
-    private PasswordVerifier passwordVerifier;
-
-    @MockitoBean
-    private TokenIssuer tokenIssuer;
 
     @Test
     void shouldReturnEmptyWhenEmailDoesNotExist() {

@@ -1,15 +1,12 @@
 package com.branch_master.ecovolt360.energy.infrastructure.config;
 
-import com.branch_master.ecovolt360.auth.application.port.PasswordVerifier;
-import com.branch_master.ecovolt360.auth.application.port.TokenIssuer;
+import com.branch_master.ecovolt360.AbstractIntegrationTest;
 import com.branch_master.ecovolt360.energy.application.service.PvgisImportService;
 import com.branch_master.ecovolt360.energy.infrastructure.importer.PvgisImportRunner;
 import com.branch_master.ecovolt360.energy.infrastructure.pvgis.PvgisProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.Duration;
 import java.util.List;
@@ -18,8 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@SpringBootTest(properties = "spring.flyway.enabled=false")
-class EnergyConfigurationIntegrationTest {
+class EnergyConfigurationIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private PvgisProperties properties;
@@ -29,12 +25,6 @@ class EnergyConfigurationIntegrationTest {
 
     @Autowired
     private ApplicationContext context;
-
-    @MockitoBean
-    private PasswordVerifier passwordVerifier;
-
-    @MockitoBean
-    private TokenIssuer tokenIssuer;
 
     @Test
     void shouldLoadThePvgisSettingsFromTheConfiguration() {

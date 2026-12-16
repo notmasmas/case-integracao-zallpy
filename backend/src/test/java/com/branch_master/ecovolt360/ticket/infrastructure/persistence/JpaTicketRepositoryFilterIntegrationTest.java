@@ -1,7 +1,6 @@
 package com.branch_master.ecovolt360.ticket.infrastructure.persistence;
 
-import com.branch_master.ecovolt360.auth.application.port.PasswordVerifier;
-import com.branch_master.ecovolt360.auth.application.port.TokenIssuer;
+import com.branch_master.ecovolt360.AbstractIntegrationTest;
 import com.branch_master.ecovolt360.ticket.application.dto.TicketFilter;
 import com.branch_master.ecovolt360.ticket.domain.entity.Ticket;
 import com.branch_master.ecovolt360.ticket.domain.entity.TicketStatus;
@@ -9,9 +8,7 @@ import com.branch_master.ecovolt360.ticket.domain.repository.TicketRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
@@ -22,23 +19,15 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-@SpringBootTest(properties = "spring.flyway.enabled=false")
 @Transactional
-class JpaTicketRepositoryFilterIntegrationTest {
+class JpaTicketRepositoryFilterIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private TicketRepository ticketRepository;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
-    @MockitoBean
-    private PasswordVerifier passwordVerifier;
-
-    @MockitoBean
-    private TokenIssuer tokenIssuer;
 
     private UUID supportId;
     private UUID ticketA;
@@ -52,7 +41,6 @@ class JpaTicketRepositoryFilterIntegrationTest {
         List<Map<String, Object>> projects = jdbcTemplate.queryForList(
                 "select id, customer_id from projects where customer_id is not null limit 1");
         List<UUID> supports = jdbcTemplate.queryForList("select id from support limit 1", UUID.class);
-        assumeTrue(!projects.isEmpty() && !supports.isEmpty(), "seed de projetos e suportes ausente");
 
         UUID projectId = (UUID) projects.getFirst().get("id");
         UUID customerId = (UUID) projects.getFirst().get("customer_id");

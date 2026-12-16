@@ -1,14 +1,11 @@
 package com.branch_master.ecovolt360.energy.infrastructure.persistence;
 
-import com.branch_master.ecovolt360.auth.application.port.PasswordVerifier;
-import com.branch_master.ecovolt360.auth.application.port.TokenIssuer;
+import com.branch_master.ecovolt360.AbstractIntegrationTest;
 import com.branch_master.ecovolt360.energy.domain.entity.SolarSystem;
 import com.branch_master.ecovolt360.energy.domain.repository.SolarSystemRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -21,8 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Depende do schema migrado até a V22 (projetos de demonstração do SCRUM-182). */
-@SpringBootTest(properties = "spring.flyway.enabled=false")
-class JdbcSolarSystemRepositoryIntegrationTest {
+class JdbcSolarSystemRepositoryIntegrationTest extends AbstractIntegrationTest {
 
     private static final String TEST_CUSTOMER_ID = "33333333-3333-3333-3333-333333333333";
 
@@ -31,12 +27,6 @@ class JdbcSolarSystemRepositoryIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
-    @MockitoBean
-    private PasswordVerifier passwordVerifier;
-
-    @MockitoBean
-    private TokenIssuer tokenIssuer;
 
     private static void assertDecimal(String expected, BigDecimal actual) {
         assertEquals(0, new BigDecimal(expected).compareTo(actual));
