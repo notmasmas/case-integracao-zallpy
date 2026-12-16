@@ -290,15 +290,10 @@ class TicketServiceTest {
         UUID customerId = UUID.fromString("22222222-2222-2222-2222-222222222222");
         UUID ticketId = UUID.fromString("44444444-4444-4444-4444-444444444444");
         Customer customer = customer(userId, customerId);
-        Ticket current = ticketForCustomer(customerId, "Fechado");
-        current.setId(ticketId);
-        current.setStatus(TicketStatus.CLOSED);
-        Ticket evaluated = ticketForCustomer(customerId, "Fechado");
-        evaluated.setId(ticketId);
-        evaluated.setStatus(TicketStatus.CLOSED);
-        evaluated.setEvaluated(true);
-        evaluated.setEvaluate(5);
-        evaluated.setEvaluateComment("Excelente");
+        Ticket current = withId(withStatus(ticketForCustomer(customerId, "Fechado"), TicketStatus.CLOSED), ticketId);
+        Ticket evaluated = withId(
+                withEvaluation(withStatus(ticketForCustomer(customerId, "Fechado"), TicketStatus.CLOSED), 5, "Excelente"),
+                ticketId);
         when(customerRepository.findByUserId(userId)).thenReturn(Optional.of(customer));
         when(ticketRepository.findByIdAndCustomerId(ticketId, customerId))
                 .thenReturn(Optional.of(current), Optional.of(evaluated));
@@ -322,9 +317,7 @@ class TicketServiceTest {
         UUID userId = UUID.fromString("11111111-1111-1111-1111-111111111111");
         UUID customerId = UUID.fromString("22222222-2222-2222-2222-222222222222");
         UUID ticketId = UUID.fromString("44444444-4444-4444-4444-444444444444");
-        Ticket current = ticketForCustomer(customerId, "Aberto");
-        current.setId(ticketId);
-        current.setStatus(TicketStatus.IN_PROGRESS);
+        Ticket current = withId(withStatus(ticketForCustomer(customerId, "Aberto"), TicketStatus.IN_PROGRESS), ticketId);
         when(customerRepository.findByUserId(userId)).thenReturn(Optional.of(customer(userId, customerId)));
         when(ticketRepository.findByIdAndCustomerId(ticketId, customerId)).thenReturn(Optional.of(current));
 
@@ -339,10 +332,9 @@ class TicketServiceTest {
         UUID userId = UUID.fromString("11111111-1111-1111-1111-111111111111");
         UUID customerId = UUID.fromString("22222222-2222-2222-2222-222222222222");
         UUID ticketId = UUID.fromString("44444444-4444-4444-4444-444444444444");
-        Ticket current = ticketForCustomer(customerId, "Resolvido");
-        current.setId(ticketId);
-        current.setStatus(TicketStatus.RESOLVED);
-        current.setEvaluated(true);
+        Ticket current = withId(
+                markEvaluated(withStatus(ticketForCustomer(customerId, "Resolvido"), TicketStatus.RESOLVED)),
+                ticketId);
         when(customerRepository.findByUserId(userId)).thenReturn(Optional.of(customer(userId, customerId)));
         when(ticketRepository.findByIdAndCustomerId(ticketId, customerId)).thenReturn(Optional.of(current));
 
@@ -357,13 +349,10 @@ class TicketServiceTest {
         UUID userId = UUID.fromString("11111111-1111-1111-1111-111111111111");
         UUID customerId = UUID.fromString("22222222-2222-2222-2222-222222222222");
         UUID ticketId = UUID.fromString("44444444-4444-4444-4444-444444444444");
-        Ticket current = ticketForCustomer(customerId, "Fechado");
-        current.setId(ticketId);
-        current.setStatus(TicketStatus.CLOSED);
-        Ticket latest = ticketForCustomer(customerId, "Fechado");
-        latest.setId(ticketId);
-        latest.setStatus(TicketStatus.CLOSED);
-        latest.setEvaluated(true);
+        Ticket current = withId(withStatus(ticketForCustomer(customerId, "Fechado"), TicketStatus.CLOSED), ticketId);
+        Ticket latest = withId(
+                markEvaluated(withStatus(ticketForCustomer(customerId, "Fechado"), TicketStatus.CLOSED)),
+                ticketId);
         when(customerRepository.findByUserId(userId)).thenReturn(Optional.of(customer(userId, customerId)));
         when(ticketRepository.findByIdAndCustomerId(ticketId, customerId))
                 .thenReturn(Optional.of(current), Optional.of(latest));
@@ -381,12 +370,8 @@ class TicketServiceTest {
         UUID userId = UUID.fromString("11111111-1111-1111-1111-111111111111");
         UUID customerId = UUID.fromString("22222222-2222-2222-2222-222222222222");
         UUID ticketId = UUID.fromString("44444444-4444-4444-4444-444444444444");
-        Ticket current = ticketForCustomer(customerId, "Resolvido");
-        current.setId(ticketId);
-        current.setStatus(TicketStatus.RESOLVED);
-        Ticket latest = ticketForCustomer(customerId, "Resolvido");
-        latest.setId(ticketId);
-        latest.setStatus(TicketStatus.RESOLVED);
+        Ticket current = withId(withStatus(ticketForCustomer(customerId, "Resolvido"), TicketStatus.RESOLVED), ticketId);
+        Ticket latest = withId(withStatus(ticketForCustomer(customerId, "Resolvido"), TicketStatus.RESOLVED), ticketId);
         when(customerRepository.findByUserId(userId)).thenReturn(Optional.of(customer(userId, customerId)));
         when(ticketRepository.findByIdAndCustomerId(ticketId, customerId))
                 .thenReturn(Optional.of(current), Optional.of(latest));
@@ -406,11 +391,10 @@ class TicketServiceTest {
         UUID ticketId = UUID.fromString("44444444-4444-4444-4444-444444444444");
         Support support = new Support(userId);
         support.setId(supportId);
-        Ticket current = ticketWithSupport("Em andamento", supportId);
-        current.setId(ticketId);
-        Ticket updated = ticketWithSupport("Em andamento", supportId);
-        updated.setId(ticketId);
-        updated.setStatus(TicketStatus.IN_PROGRESS);
+        Ticket current = withId(ticketWithSupport("Em andamento", supportId), ticketId);
+        Ticket updated = withId(
+                withStatus(ticketWithSupport("Em andamento", supportId), TicketStatus.IN_PROGRESS),
+                ticketId);
         when(supportRepository.findByUserId(userId)).thenReturn(Optional.of(support));
         when(ticketRepository.findByIdAndSupportId(ticketId, supportId))
                 .thenReturn(Optional.of(current), Optional.of(updated));
@@ -436,9 +420,7 @@ class TicketServiceTest {
         UUID ticketId = UUID.fromString("44444444-4444-4444-4444-444444444444");
         Support support = new Support(userId);
         support.setId(supportId);
-        Ticket current = ticketWithSupport("Encerrado", supportId);
-        current.setId(ticketId);
-        current.setStatus(TicketStatus.CLOSED);
+        Ticket current = withId(withStatus(ticketWithSupport("Encerrado", supportId), TicketStatus.CLOSED), ticketId);
         when(supportRepository.findByUserId(userId)).thenReturn(Optional.of(support));
         when(ticketRepository.findByIdAndSupportId(ticketId, supportId)).thenReturn(Optional.of(current));
 
@@ -455,11 +437,8 @@ class TicketServiceTest {
         UUID ticketId = UUID.fromString("44444444-4444-4444-4444-444444444444");
         Support support = new Support(userId);
         support.setId(supportId);
-        Ticket current = ticketWithSupport("Aberto", supportId);
-        current.setId(ticketId);
-        Ticket latest = ticketWithSupport("Aberto", supportId);
-        latest.setId(ticketId);
-        latest.setStatus(TicketStatus.CLOSED);
+        Ticket current = withId(ticketWithSupport("Aberto", supportId), ticketId);
+        Ticket latest = withId(withStatus(ticketWithSupport("Aberto", supportId), TicketStatus.CLOSED), ticketId);
         when(supportRepository.findByUserId(userId)).thenReturn(Optional.of(support));
         when(ticketRepository.findByIdAndSupportId(ticketId, supportId))
                 .thenReturn(Optional.of(current), Optional.of(latest));
@@ -479,11 +458,8 @@ class TicketServiceTest {
         UUID ticketId = UUID.fromString("44444444-4444-4444-4444-444444444444");
         Support support = new Support(userId);
         support.setId(supportId);
-        Ticket current = ticketWithSupport("Aberto", supportId);
-        current.setId(ticketId);
-        Ticket latest = ticketWithSupport("Aberto", supportId);
-        latest.setId(ticketId);
-        latest.setStatus(TicketStatus.IN_PROGRESS);
+        Ticket current = withId(ticketWithSupport("Aberto", supportId), ticketId);
+        Ticket latest = withId(withStatus(ticketWithSupport("Aberto", supportId), TicketStatus.IN_PROGRESS), ticketId);
         when(supportRepository.findByUserId(userId)).thenReturn(Optional.of(support));
         when(ticketRepository.findByIdAndSupportId(ticketId, supportId))
                 .thenReturn(Optional.of(current), Optional.of(latest));
@@ -687,6 +663,28 @@ class TicketServiceTest {
         verify(ticketRepository).findById(ticketId);
         verify(messageRepository).findByTicketId(ticketId);
         verifyNoMoreInteractions(ticketRepository, messageRepository);
+    }
+
+    private static Ticket withId(Ticket ticket, UUID id) {
+        ticket.setId(id);
+        return ticket;
+    }
+
+    private static Ticket withStatus(Ticket ticket, TicketStatus status) {
+        ticket.setStatus(status);
+        return ticket;
+    }
+
+    private static Ticket markEvaluated(Ticket ticket) {
+        ticket.setEvaluated(true);
+        return ticket;
+    }
+
+    private static Ticket withEvaluation(Ticket ticket, int score, String comment) {
+        ticket.setEvaluated(true);
+        ticket.setEvaluate(score);
+        ticket.setEvaluateComment(comment);
+        return ticket;
     }
 
     private static Support supportWithId(UUID supportId, UUID userId) {

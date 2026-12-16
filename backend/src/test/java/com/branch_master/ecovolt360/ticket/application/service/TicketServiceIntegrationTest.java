@@ -27,6 +27,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * Chamados {@code f000} e usuários {@code b1}/{@code b2} vêm de V9 e V12.
+ * O chamado sem responsável {@code 7777...7701} e o suporte {@code 2222...2222} / {@code 4444...4444}
+ * vêm de V13 e V11.
+ */
 @Transactional
 class TicketServiceIntegrationTest extends AbstractIntegrationTest {
 

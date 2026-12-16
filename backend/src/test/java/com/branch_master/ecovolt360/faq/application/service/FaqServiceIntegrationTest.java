@@ -11,6 +11,9 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * O título assertado é inserido por {@code V14__insert-demo-faqs.sql}.
+ */
 @Transactional
 class FaqServiceIntegrationTest extends AbstractIntegrationTest {
 

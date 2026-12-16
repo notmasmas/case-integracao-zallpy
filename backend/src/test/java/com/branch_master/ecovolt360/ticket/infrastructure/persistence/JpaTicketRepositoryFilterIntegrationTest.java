@@ -20,6 +20,9 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * O setup reutiliza um projeto e um suporte já inseridos pelo seed V9. Sem essas linhas o teste não arranca.
+ */
 @Transactional
 class JpaTicketRepositoryFilterIntegrationTest extends AbstractIntegrationTest {
 

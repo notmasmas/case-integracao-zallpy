@@ -26,6 +26,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * Sem {@code @Transactional} na classe. Depois de uma violação de constraint o PostgreSQL
+ * aborta a transação, e estes testes ainda consultam o banco no mesmo método
+ * ({@code shouldSaveNothingWhenAnyReadingIsInvalid}). O {@code @AfterEach} apaga o que foi commitado.
+ */
 class JdbcEnergyReadingRepositoryIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired

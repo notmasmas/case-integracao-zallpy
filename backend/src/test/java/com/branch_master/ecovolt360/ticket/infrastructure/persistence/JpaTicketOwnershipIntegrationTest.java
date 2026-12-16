@@ -13,6 +13,10 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * Clientes {@code c000} e suportes {@code d000} vêm de V9. Chamados {@code f000...0001} e
+ * {@code f000...0002} vêm de V12.
+ */
 @Transactional
 class JpaTicketOwnershipIntegrationTest extends AbstractIntegrationTest {
 

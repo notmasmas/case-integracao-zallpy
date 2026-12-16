@@ -17,7 +17,10 @@ import static com.branch_master.ecovolt360.energy.EnergyFixtures.PORTO_ALEGRE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Depende do schema migrado até a V22 (projetos de demonstração do SCRUM-182). */
+/**
+ * Depende do schema migrado até a V22 (projetos de demonstração do SCRUM-182).
+ * {@code e000...0001} é o projeto da Ana no seed V9, sem os campos solares preenchidos pela V22.
+ */
 class JdbcSolarSystemRepositoryIntegrationTest extends AbstractIntegrationTest {
 
     private static final String TEST_CUSTOMER_ID = "33333333-3333-3333-3333-333333333333";

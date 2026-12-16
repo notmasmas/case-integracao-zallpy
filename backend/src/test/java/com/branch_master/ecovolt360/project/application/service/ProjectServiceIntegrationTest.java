@@ -13,6 +13,10 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * Ana ({@code b100...0001}) e os projetos {@code e000...0001} / {@code e000...0002} vêm de
+ * {@code V9__seed-initial-data.sql}.
+ */
 @Transactional
 class ProjectServiceIntegrationTest extends AbstractIntegrationTest {
 
