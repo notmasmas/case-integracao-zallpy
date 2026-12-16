@@ -1,7 +1,6 @@
 package com.branch_master.ecovolt360.energy.infrastructure.persistence;
 
-import com.branch_master.ecovolt360.auth.application.port.PasswordVerifier;
-import com.branch_master.ecovolt360.auth.application.port.TokenIssuer;
+import com.branch_master.ecovolt360.AbstractIntegrationTest;
 import com.branch_master.ecovolt360.energy.domain.entity.HourlyReading;
 import com.branch_master.ecovolt360.energy.domain.entity.ProjectReadingIndicators;
 import com.branch_master.ecovolt360.energy.domain.repository.EnergyReadingRepository;
@@ -9,11 +8,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -29,20 +26,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@SpringBootTest(properties = "spring.flyway.enabled=false")
-class JdbcEnergyReadingRepositoryIntegrationTest {
+class JdbcEnergyReadingRepositoryIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private EnergyReadingRepository energyReadingRepository;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
-    @MockitoBean
-    private PasswordVerifier passwordVerifier;
-
-    @MockitoBean
-    private TokenIssuer tokenIssuer;
 
     private UUID projectId;
 
