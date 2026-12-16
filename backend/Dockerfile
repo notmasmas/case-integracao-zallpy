@@ -1,5 +1,5 @@
 
-# Etapa 1 - Build da aplicação
+# Build da aplicação
 FROM eclipse-temurin:25-jdk AS build
 
 WORKDIR /app
@@ -15,7 +15,7 @@ COPY src/ src/
 
 RUN ./mvnw clean package -DskipTests -B
 
-# Etapa 2 - Execução da aplicação
+# Execução da aplicação
 FROM eclipse-temurin:25-jre AS runtime
 
 WORKDIR /app

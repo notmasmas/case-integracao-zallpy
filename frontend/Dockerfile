@@ -1,12 +1,12 @@
 
-# Etapa 1 - Build do frontend
+# imagem Docker do React integrado ao Nginx.
 FROM node:24-bookworm-slim AS build
 
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-
-RUN npm ci
+# apropriado para instalar dependências no ci
+RUN npm ci 
 
 COPY . .
 
@@ -16,7 +16,7 @@ ENV VITE_API_URL=${VITE_API_URL}
 
 RUN npm run build
 
-# Etapa 2 - Execução com Nginx
+# Execução com Nginx
 FROM nginx:stable-alpine AS runtime
 
 COPY --from=build /app/dist /usr/share/nginx/html
