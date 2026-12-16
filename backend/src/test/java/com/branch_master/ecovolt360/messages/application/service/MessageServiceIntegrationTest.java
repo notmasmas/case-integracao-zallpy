@@ -17,6 +17,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * Usuários {@code b1}/{@code b2} e chamados {@code f000...0001}, {@code f000...0005} e {@code f000...0006}
+ * vêm de V9 e V12.
+ */
 @Transactional
 class MessageServiceIntegrationTest extends AbstractIntegrationTest {
 

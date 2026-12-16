@@ -1,6 +1,6 @@
 package com.branch_master.ecovolt360.auth.application.service;
 
-import com.branch_master.ecovolt360.AbstractIntegrationTest;
+import com.branch_master.ecovolt360.AbstractAuthIntegrationTest;
 import com.branch_master.ecovolt360.auth.application.dto.LoginResult;
 import com.branch_master.ecovolt360.auth.application.exception.SessionExpiredException;
 import com.branch_master.ecovolt360.auth.domain.entity.Role;
@@ -28,8 +28,12 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * Ana Souza vem de {@code V9__seed-initial-data.sql}
+ * ({@code users.id} {@code b1000000-...0001}, {@code ana.souza@email.com}).
+ */
 @Transactional
-class LoginServiceIntegrationTest extends AbstractIntegrationTest {
+class LoginServiceIntegrationTest extends AbstractAuthIntegrationTest {
 
     private static final String EMAIL = "ana.souza@email.com";
     private static final UUID USER_ID = UUID.fromString("b1000000-0000-0000-0000-000000000001");

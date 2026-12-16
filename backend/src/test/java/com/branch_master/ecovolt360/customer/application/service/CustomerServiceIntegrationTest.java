@@ -21,6 +21,10 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+/**
+ * A rejeição de CPF e e-mail já usados lê Ana Souza no seed V9
+ * (CPF {@code 11111111101}, {@code ana.souza@email.com}).
+ */
 @Transactional
 class CustomerServiceIntegrationTest extends AbstractIntegrationTest {
 

@@ -17,6 +17,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * Projetos do seed V9: {@code e000...0001} (Ana, instalado) recebe a leitura neste teste;
+ * {@code e000...0003} (Carla, aguardando instalação) permanece sem leituras.
+ */
 @Transactional
 class ProjectIndicatorsServiceIntegrationTest extends AbstractIntegrationTest {
 

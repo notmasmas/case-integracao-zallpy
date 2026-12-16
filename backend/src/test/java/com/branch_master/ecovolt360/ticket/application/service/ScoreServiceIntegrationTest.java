@@ -12,6 +12,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * Tiago Suporte ({@code b2000000-...0010}) e a avaliação nota 5 do chamado dele vêm de V9 e V12.
+ * {@code b1000000-...0001} é cliente: o segundo teste usa esse id para recusar a consulta.
+ */
 @Transactional
 class ScoreServiceIntegrationTest extends AbstractIntegrationTest {
 
