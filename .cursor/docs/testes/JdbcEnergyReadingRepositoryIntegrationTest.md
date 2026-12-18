@@ -59,7 +59,6 @@ Leitura inválida no meio do lote e duplicidade.
 |---|---|---|
 | EnergyReadingRepository | Autowired real | Adaptador JDBC |
 | JdbcTemplate | Autowired real | Cria e limpa o projeto de teste |
-| PasswordVerifier / TokenIssuer | MockitoBean | Contexto Spring, não exercitados |
 
 ---
 
@@ -77,6 +76,7 @@ Leitura inválida no meio do lote e duplicidade.
 ## 7. Observações
 
 - Cada teste cria o próprio projeto e limpa os dados no fim.
+- A classe não usa `@Transactional`: depois de uma violação de constraint o PostgreSQL aborta a transação, e o teste ainda consulta o banco no mesmo método.
 - Para executar só esta classe, a partir de `backend/`:
 
 ```powershell

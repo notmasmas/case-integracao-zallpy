@@ -2,6 +2,8 @@
 
 Documentação das suítes em `backend/src/test/java`. Cada arquivo de classe nesta pasta segue o layout de 7 seções (informações gerais, objetivo, cenários, exceção e borda, mocks, cobertura, observações). O índice abaixo aponta para esses documentos.
 
+Decisões de base, seed, transação e imagem do Postgres: [decisoes.md](decisoes.md).
+
 Alinhado aos seams descritos em [`.cursor/skills/tdd/reference.md`](../../skills/tdd/reference.md).
 
 ## Objetivo
@@ -30,7 +32,7 @@ flowchart LR
 |------|-------------------------|-------------|
 | Contrato HTTP | `@ExtendWith(MockitoExtension.class)`, `MockMvcBuilders.standaloneSetup`, `@Mock` no service | Controllers e `@ControllerAdvice` |
 | Regra pura | `@ExtendWith(MockitoExtension.class)`, instância `new Service(...)`, `@Mock` nos ports | Services, entidades, filtros servlet |
-| Persistência | `@SpringBootTest`, `@Autowired` no repository, `@MockitoBean` em beans que o contexto sobe mas o teste não usa | Adaptadores JPA |
+| Persistência | `@SpringBootTest` via `AbstractIntegrationTest`, `@Autowired` no repository. `@MockitoBean` só em `AbstractAuthIntegrationTest` | Adaptadores JPA e serviços que precisam do banco |
 
 ## Executar uma suíte (Windows)
 
@@ -43,15 +45,9 @@ Exemplo: `.\mvnw.cmd -Dtest=LoginServiceTest test`
 
 ## Testes que precisam de PostgreSQL
 
-Com `spring.flyway.enabled=false` ainda é necessário **JDBC** para subir o contexto Spring:
+Quem estende `AbstractIntegrationTest` sobe `postgres:18` pelo Testcontainers e deixa o Flyway aplicar as migrations. Docker precisa estar acessível; não depende do `docker compose` local.
 
-- [Ecovolt360ApplicationTests.md](Ecovolt360ApplicationTests.md)
-- [JpaUserRepositoryIntegrationTest.md](JpaUserRepositoryIntegrationTest.md)
-- [JdbcEnergyReadingRepositoryIntegrationTest.md](JdbcEnergyReadingRepositoryIntegrationTest.md)
-- [JdbcSolarSystemRepositoryIntegrationTest.md](JdbcSolarSystemRepositoryIntegrationTest.md) (exige a V22 aplicada)
-- [EnergyConfigurationIntegrationTest.md](EnergyConfigurationIntegrationTest.md)
-
-Na raiz do repositório: `docker compose up`.
+`Ecovolt360ApplicationTests` desliga o Flyway e ainda precisa de um Postgres alcançável (`docker compose up` na raiz).
 
 ## Índice por módulo
 
