@@ -1,5 +1,6 @@
 
-import { Box, Button, Checkbox, Field, Input } from "@chakra-ui/react";
+import { Box, Button, Checkbox, Field, IconButton, Input, InputGroup } from "@chakra-ui/react";
+import { FiEye, FiEyeOff } from "react-icons/fi";
 import axios from "axios";
 import api from "../../../api/api";
 import "../loginPage.css";
@@ -50,6 +51,7 @@ function LoginPageForm() {
 
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
+  const [showPassword, setShowPassword] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   useEffect(() => {
@@ -175,12 +177,27 @@ function LoginPageForm() {
 
           <Field.Root>
             <Field.Label className="login-form__label">Senha</Field.Label>
-            <Input
-              type="password"
-              placeholder="Digite sua senha"
-              className="login-form__input"
-              onChange={(e) => setPassword(e.target.value)}
-            />
+            <InputGroup
+              endElement={
+                <IconButton
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  me="1"
+                  aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                >
+                  {showPassword ? <FiEyeOff /> : <FiEye />}
+                </IconButton>
+              }
+            >
+              <Input
+                type={showPassword ? "text" : "password"}
+                placeholder="Digite sua senha"
+                className="login-form__input login-form__input--password"
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </InputGroup>
           </Field.Root>
         </form>
       </Box>
