@@ -77,6 +77,11 @@
   background-color: var(--color-surface-white);
 }
 
+/* Edge desenha um olho nativo; esconder para não duplicar */
+.login-form__input--password::-ms-reveal {
+  display: none;
+}
+
 .login-form__input::placeholder {
   color: var(--color-text-gray-secondary);
   font-size: var(--font-size-body);
