@@ -27,6 +27,7 @@ public interface SpringDataTicketRepository extends JpaRepository<Ticket, UUID>,
                set t.evaluate = :evaluation,
                    t.evaluateComment = :comment,
                    t.isEvaluated = true,
+                   t.status = com.branch_master.ecovolt360.ticket.domain.entity.TicketStatus.CLOSED,
                    t.updatedAt = :updatedAt
              where t.id = :id
                and t.customerId = :customerId
