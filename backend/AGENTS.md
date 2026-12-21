@@ -18,7 +18,7 @@ docker compose up                # from repo root: starts Postgres (host port ${
 ```
 
 - Config comes from a `.env` file in the working directory (`spring.config.import=optional:file:.env[.properties]`); see `../.env.example` for keys (`DB_*`, `JWT_SECRET`, `JWT_EXPIRATION_MINUTES`). The root `.env` feeds docker compose; `backend/.env` feeds the app.
-- `@SpringBootTest` tests (`Ecovolt360ApplicationTests`, `JpaUserRepositoryIntegrationTest`) need a reachable Postgres with the schema already migrated — they disable Flyway and `ddl-auto=validate` checks the schema. Controller tests are plain Mockito + `MockMvcBuilders.standaloneSetup` and need no DB.
+- Integration tests extend `AbstractIntegrationTest` (Testcontainers `postgres:18`, Flyway applies the migrations). Replace `PasswordVerifier` and `TokenIssuer` only in `AbstractAuthIntegrationTest`. `Ecovolt360ApplicationTests` disables Flyway and still needs a reachable Postgres. Controller tests are Mockito + `MockMvcBuilders.standaloneSetup` and need no DB. Decisions: `../.cursor/docs/testes/decisoes.md`.
 - Swagger UI: `http://localhost:8080/swagger-ui.html`. A `bearer-key` JWT scheme is defined in `dev/infra/springdoc/.../SpringDocConfigurations.java`, but controllers must add `@SecurityRequirement(name = "bearer-key")` for Swagger to send the token.
 
 ## Architecture

@@ -6,7 +6,7 @@
 - **Arquivo de implementação:** JpaUserRepository.java
 - **Arquivo de testes:** JpaUserRepositoryIntegrationTest.java
 - **Framework de testes:** JUnit 5, Spring Boot Test, JdbcTemplate
-- **Dependências simuladas:** PasswordVerifier, TokenIssuer (`@MockitoBean` no contexto)
+- **Dependências simuladas:** nenhuma. O repositório e o `JdbcTemplate` são os beans reais.
 - **Responsabilidade do serviço:** Implementar o port de usuário via JPA.
 
 ---
@@ -63,8 +63,6 @@ Validar ausência e presença no PostgreSQL.
 |---|---|---|
 | UserRepository | Autowired real | Adaptador JPA |
 | JdbcTemplate | Autowired real | INSERT conhecido |
-| PasswordVerifier | MockitoBean | Contexto Spring, não exercitado |
-| TokenIssuer | MockitoBean | Contexto Spring, não exercitado |
 
 ---
 
