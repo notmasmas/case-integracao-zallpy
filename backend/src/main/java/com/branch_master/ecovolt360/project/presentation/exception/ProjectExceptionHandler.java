@@ -2,6 +2,7 @@ package com.branch_master.ecovolt360.project.presentation.exception;
 
 import com.branch_master.ecovolt360.auth.presentation.dto.ApiError;
 import com.branch_master.ecovolt360.project.application.exception.ProjectNotFoundException;
+import com.branch_master.ecovolt360.project.application.exception.UnsupportedAggregatePeriodException;
 import com.branch_master.ecovolt360.project.presentation.controller.CustomerProjectController;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +20,17 @@ public class ProjectExceptionHandler {
     public ResponseEntity<ApiError> handleProjectNotFound(ProjectNotFoundException exception) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(new ApiError("PROJECT_NOT_FOUND", exception.getMessage(), Map.of()));
+    }
+
+    @ExceptionHandler(UnsupportedAggregatePeriodException.class)
+    public ResponseEntity<ApiError> handleUnsupportedAggregatePeriod(
+            UnsupportedAggregatePeriodException exception
+    ) {
+        return ResponseEntity.badRequest().body(new ApiError(
+                "INVALID_REQUEST",
+                "Verifique os parâmetros informados.",
+                Map.of("period", "Valor inválido.")
+        ));
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)

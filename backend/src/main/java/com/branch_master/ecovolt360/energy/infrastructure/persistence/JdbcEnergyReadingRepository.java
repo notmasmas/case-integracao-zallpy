@@ -56,7 +56,7 @@ public class JdbcEnergyReadingRepository implements EnergyReadingRepository {
     public ProjectReadingIndicators getIndicators(UUID projectId, Instant startingAt, Instant cutoff, String bucketUnit) {
         String sql = """
             WITH summary AS (
-                SELECT COUNT(*) > 0 AS has_data,
+                SELECT COUNT(*) FILTER (WHERE read_at <= ?) > 0 AS has_data,
                        MAX(read_at) FILTER (WHERE read_at <= ?) AS last_updated_at,
                        COALESCE(SUM(energy_kwh) FILTER (WHERE read_at <= ?), 0) AS accumulated_kwh
                 FROM energy_readings
@@ -98,7 +98,8 @@ public class JdbcEnergyReadingRepository implements EnergyReadingRepository {
             }
 
             return new ProjectReadingIndicators(hasData, lastUpdatedAt, accumulatedKwh, buckets);
-        }, cutoff.atOffset(ZoneOffset.UTC), cutoff.atOffset(ZoneOffset.UTC), projectId,
+        }, cutoff.atOffset(ZoneOffset.UTC), cutoff.atOffset(ZoneOffset.UTC),
+                cutoff.atOffset(ZoneOffset.UTC), projectId,
                 bucketUnit, "America/Sao_Paulo", projectId,
                 startingAt.atOffset(ZoneOffset.UTC), cutoff.atOffset(ZoneOffset.UTC));
     }
