@@ -26,6 +26,7 @@ import java.util.UUID;
 import static com.branch_master.ecovolt360.energy.EnergyFixtures.NEW_INSTALLED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -139,5 +140,21 @@ class JdbcEnergyReadingRepositoryIntegrationTest {
                         .withZoneSameInstant(ZoneId.of("America/Sao_Paulo"))
                         .toLocalDateTime().truncatedTo(ChronoUnit.HOURS),
                 indicators.series().getFirst().label());
+    }
+
+    @Test
+    void shouldReportNoDataWhenOnlyFutureReadingsExist() {
+        Instant cutoff = Instant.parse("2026-01-01T12:00:00Z");
+        energyReadingRepository.saveIgnoringDuplicates(projectId, List.of(
+                new HourlyReading(cutoff.plusSeconds(3600), BigDecimal.ONE, new BigDecimal("100.00000"))
+        ));
+
+        ProjectReadingIndicators indicators = energyReadingRepository.getIndicators(
+                projectId, cutoff.minusSeconds(86400), cutoff, "hour");
+
+        assertFalse(indicators.hasData());
+        assertNull(indicators.lastUpdatedAt());
+        assertEquals(BigDecimal.ZERO, indicators.accumulatedKwh());
+        assertTrue(indicators.series().isEmpty());
     }
 }

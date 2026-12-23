@@ -6,6 +6,7 @@ import com.branch_master.ecovolt360.auth.domain.entity.Role;
 import com.branch_master.ecovolt360.auth.presentation.exception.AccessExceptionHandler;
 import com.branch_master.ecovolt360.auth.presentation.security.CurrentUserArgumentResolver;
 import com.branch_master.ecovolt360.project.application.dto.ProjectAddressDTO;
+import com.branch_master.ecovolt360.project.application.dto.CustomerProjectIndicatorsDTO;
 import com.branch_master.ecovolt360.project.application.dto.ProjectIndicatorsDTO;
 import com.branch_master.ecovolt360.project.application.dto.ProjectSummaryDTO;
 import com.branch_master.ecovolt360.project.application.enums.PeriodFilter;
@@ -235,5 +236,55 @@ class CustomerProjectControllerTest {
                 .andExpect(jsonPath("$.fieldErrors.period").value("Parâmetro obrigatório."));
 
         verifyNoInteractions(projectService, projectIndicatorsService);
+    }
+
+    @Test
+    void shouldPassAuthenticatedCustomerToAggregateIndicators() throws Exception {
+        authenticateAsCustomer();
+        UUID projectId = UUID.randomUUID();
+        CustomerProjectIndicatorsDTO result = new CustomerProjectIndicatorsDTO(
+                PeriodFilter.MONTH,
+                true,
+                ZonedDateTime.now(ZoneId.of("America/Sao_Paulo")),
+                "PVGIS",
+                true,
+                List.of(new CustomerProjectIndicatorsDTO.Project(projectId, "Solar Residencial Ana")),
+                new CustomerProjectIndicatorsDTO.Energy(
+                        new BigDecimal("4.00"),
+                        ProjectIndicatorsDTO.EnergyUnit.DAY,
+                        List.of(new CustomerProjectIndicatorsDTO.Series(
+                                java.time.LocalDateTime.of(2026, 11, 2, 0, 0), new BigDecimal("4.00")))),
+                new ProjectIndicatorsDTO.Savings(
+                        new BigDecimal("3.04"), new BigDecimal("3.04"), new BigDecimal("0.759"), true),
+                new ProjectIndicatorsDTO.Environmental(
+                        new BigDecimal("0.36"), new BigDecimal("0.68"), new BigDecimal("0.09"), true)
+        );
+        when(projectIndicatorsService.getAllProjectIndicators(
+                new AuthenticatedUser(userId, Role.CUSTOMER), PeriodFilter.MONTH)).thenReturn(result);
+
+        mockMvc.perform(get("/projects/indicators").param("period", "MONTH"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasData").value(true))
+                .andExpect(jsonPath("$.projects.length()").value(1))
+                .andExpect(jsonPath("$.projects[0].id").value(projectId.toString()))
+                .andExpect(jsonPath("$.projects[0].name").value("Solar Residencial Ana"))
+                .andExpect(jsonPath("$.energy.series[0].kwh").value(4.00))
+                .andExpect(jsonPath("$.energy.series[0].projects").doesNotExist())
+                .andExpect(jsonPath("$.period").value("MONTH"));
+
+        verify(projectIndicatorsService).getAllProjectIndicators(
+                new AuthenticatedUser(userId, Role.CUSTOMER), PeriodFilter.MONTH);
+    }
+
+    @Test
+    void shouldRejectWeekForAggregateIndicators() throws Exception {
+        authenticateAsCustomer();
+
+        mockMvc.perform(get("/projects/indicators").param("period", "WEEK"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+                .andExpect(jsonPath("$.fieldErrors.period").value("Valor inválido."));
+
+        verifyNoInteractions(projectIndicatorsService);
     }
 }

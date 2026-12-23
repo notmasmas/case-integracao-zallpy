@@ -23,9 +23,10 @@ public class ProjectConfiguration {
 
     @Bean
     public ProjectIndicatorsService projectIndicatorsService(
+            ProjectService projectService,
             EnergyReadingRepository energyReadingRepository,
             Clock clock
     ) {
-        return new ProjectIndicatorsService(energyReadingRepository, clock);
+        return new ProjectIndicatorsService(projectService, energyReadingRepository, clock);
     }
 }

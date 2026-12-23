@@ -1,9 +1,12 @@
 package com.branch_master.ecovolt360.project.application.service;
 
+import com.branch_master.ecovolt360.auth.application.dto.AuthenticatedUser;
 import com.branch_master.ecovolt360.energy.domain.entity.ProjectReadingIndicators;
 import com.branch_master.ecovolt360.energy.domain.repository.EnergyReadingRepository;
+import com.branch_master.ecovolt360.project.application.dto.CustomerProjectIndicatorsDTO;
 import com.branch_master.ecovolt360.project.application.dto.ProjectIndicatorsDTO;
 import com.branch_master.ecovolt360.project.application.dto.ProjectIndicatorsDTO.EnergyUnit;
+import com.branch_master.ecovolt360.project.application.dto.ProjectSummaryDTO;
 import com.branch_master.ecovolt360.project.application.enums.PeriodFilter;
 
 import java.math.BigDecimal;
@@ -15,6 +18,8 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -29,16 +34,26 @@ public class ProjectIndicatorsService {
     private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(2);
     private static final int RESPONSE_SCALE = 2;
 
+    private final ProjectService projectService;
     private final EnergyReadingRepository energyReadingRepository;
     private final Clock clock;
 
-    public ProjectIndicatorsService(EnergyReadingRepository energyReadingRepository, Clock clock) {
+    public ProjectIndicatorsService(ProjectService projectService, EnergyReadingRepository energyReadingRepository, Clock clock) {
+        this.projectService = projectService;
         this.energyReadingRepository = energyReadingRepository;
         this.clock = clock;
     }
 
     public ProjectIndicatorsDTO getProjectIndicators(UUID projectId, PeriodFilter periodFilter) {
         ZonedDateTime now = ZonedDateTime.now(clock.withZone(BRAZIL_TIMEZONE));
+        return getProjectIndicators(projectId, periodFilter, now);
+    }
+
+    private ProjectIndicatorsDTO getProjectIndicators(
+            UUID projectId,
+            PeriodFilter periodFilter,
+            ZonedDateTime now
+    ) {
         LocalDateTime windowStart = resolveWindowStart(now, periodFilter);
         LocalDateTime lastBucket = resolveLastBucket(now, windowStart, periodFilter);
         ProjectReadingIndicators indicators = energyReadingRepository.getIndicators(
@@ -202,5 +217,89 @@ public class ProjectIndicatorsService {
             case WEEK, MONTH -> EnergyUnit.DAY;
             case YEAR -> EnergyUnit.MONTH;
         };
+    }
+
+    public CustomerProjectIndicatorsDTO getAllProjectIndicators(
+            AuthenticatedUser currentUser,
+            PeriodFilter periodFilter
+    ) {
+        List<ProjectSummaryDTO> projects = projectService.listCustomerProjects(currentUser.userId());
+        ZonedDateTime now = ZonedDateTime.now(clock.withZone(BRAZIL_TIMEZONE));
+        List<ProjectIndicatorsDTO> indicators = projects.stream()
+                .map(project -> getProjectIndicators(project.id(), periodFilter, now))
+                .toList();
+        boolean hasData = indicators.stream().anyMatch(ProjectIndicatorsDTO::hasData);
+        ZonedDateTime lastUpdatedAt = indicators.stream()
+                .map(ProjectIndicatorsDTO::lastUpdatedAt)
+                .filter(java.util.Objects::nonNull)
+                .max(Comparator.comparing(ZonedDateTime::toInstant))
+                .orElse(null);
+
+        List<CustomerProjectIndicatorsDTO.Series> series = hasData
+                ? aggregateSeries(indicators, now, periodFilter)
+                : List.of();
+        BigDecimal energyKwh = series.stream()
+                .map(CustomerProjectIndicatorsDTO.Series::kwh)
+                .reduce(ZERO, BigDecimal::add)
+                .setScale(RESPONSE_SCALE, RoundingMode.HALF_UP);
+
+        return new CustomerProjectIndicatorsDTO(
+                periodFilter,
+                hasData,
+                lastUpdatedAt,
+                "PVGIS",
+                true,
+                projects.stream()
+                        .map(project -> new CustomerProjectIndicatorsDTO.Project(project.id(), project.name()))
+                        .toList(),
+                new CustomerProjectIndicatorsDTO.Energy(energyKwh, energyUnit(periodFilter), series),
+                new ProjectIndicatorsDTO.Savings(
+                        sum(indicators.stream().map(result -> result.savings().amountBrl()).toList()),
+                        sum(indicators.stream().map(result -> result.savings().accumulatedBrl()).toList()),
+                        TARIFF_PER_KWH,
+                        true
+                ),
+                new ProjectIndicatorsDTO.Environmental(
+                        sum(indicators.stream().map(result -> result.environmental().co2AvoidedKg()).toList()),
+                        sum(indicators.stream().map(result -> result.environmental().treesEquivalent()).toList()),
+                        EMISSION_FACTOR_CO2_KG_KWH,
+                        true
+                )
+        );
+    }
+
+    private List<CustomerProjectIndicatorsDTO.Series> aggregateSeries(
+            List<ProjectIndicatorsDTO> indicators,
+            ZonedDateTime now,
+            PeriodFilter periodFilter
+    ) {
+        LocalDateTime windowStart = resolveWindowStart(now, periodFilter);
+        LocalDateTime lastBucket = resolveLastBucket(now, windowStart, periodFilter);
+        List<Map<LocalDateTime, BigDecimal>> projectBuckets = new ArrayList<>();
+        for (ProjectIndicatorsDTO indicator : indicators) {
+            Map<LocalDateTime, BigDecimal> values = new HashMap<>();
+            for (ProjectIndicatorsDTO.Series point : indicator.energy().series()) {
+                values.put(point.label(), point.kwh());
+            }
+            projectBuckets.add(values);
+        }
+
+        List<CustomerProjectIndicatorsDTO.Series> series = new ArrayList<>();
+        LocalDateTime cursor = windowStart;
+        while (!cursor.isAfter(lastBucket)) {
+            LocalDateTime label = cursor;
+            BigDecimal total = sum(projectBuckets.stream()
+                    .map(values -> values.getOrDefault(label, ZERO))
+                    .toList());
+            series.add(new CustomerProjectIndicatorsDTO.Series(label, total));
+            cursor = nextBucket(cursor, periodFilter);
+        }
+        return series;
+    }
+
+    private BigDecimal sum(List<BigDecimal> values) {
+        return values.stream()
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(RESPONSE_SCALE, RoundingMode.HALF_UP);
     }
 }
