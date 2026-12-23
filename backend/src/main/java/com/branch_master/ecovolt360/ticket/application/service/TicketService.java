@@ -72,8 +72,10 @@ public class TicketService {
         return toDetails(newTicket, pageMessages(List.of(), 0));
     }
 
-    public List<TicketSummaryDTO> listAllTickets() {
-        return ticketRepository.findAll().stream()
+    // Fila do suporte (/support/tickets/all): os chamados dele e os sem responsável (SCRUM-216).
+    public List<TicketSummaryDTO> listAvailableSupportTickets(UUID userId) {
+        Support support = findSupport(userId);
+        return ticketRepository.findVisibleToSupport(support.getId()).stream()
                 .map(ticket -> new TicketSummaryDTO(ticket, supportName(ticket)))
                 .toList();
     }
@@ -104,7 +106,17 @@ public class TicketService {
         return pageMessages(messageRepository.findByTicketId(ticket.getId()), page);
     }
 
-    public MessagePageDTO listSupportMessages(UUID ticketId, int page) {
+    // Chamado de outro suporte responde 404, como as demais rotas com dono (SCRUM-216).
+    public MessagePageDTO listSupportMessages(UUID userId, UUID ticketId, int page) {
+        Support support = findSupport(userId);
+        Ticket ticket = ticketRepository.findByIdVisibleToSupport(ticketId, support.getId())
+                .orElseThrow(TicketNotFoundException::new);
+        return pageMessages(messageRepository.findByTicketId(ticket.getId()), page);
+    }
+
+    // Gerente lê as mensagens de qualquer chamado.
+    @Transactional(readOnly = true)
+    public MessagePageDTO listManagerMessages(UUID ticketId, int page) {
         Ticket ticket = ticketRepository.findById(ticketId)
                 .orElseThrow(TicketNotFoundException::new);
         return pageMessages(messageRepository.findByTicketId(ticket.getId()), page);

@@ -147,14 +147,41 @@ class SupportTicketControllerTest {
 
     @Test
     void shouldListMessagesForSupportTicket() throws Exception {
-        when(ticketRepository.findById(ticketId))
-                .thenReturn(Optional.of(ticket(UUID.randomUUID(), TicketStatus.PENDING)));
+        when(supportRepository.findByUserId(userId)).thenReturn(Optional.of(support));
+        when(ticketRepository.findByIdVisibleToSupport(ticketId, support.getId()))
+                .thenReturn(Optional.of(ticket(support.getId(), TicketStatus.PENDING)));
         when(messageRepository.findByTicketId(ticketId)).thenReturn(List.of());
 
         mockMvc.perform(get("/support/tickets/{ticketId}/messages", ticketId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.messages").isEmpty())
                 .andExpect(jsonPath("$.totalMessages").value(0));
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenListingMessagesOfTicketOfAnotherSupport() throws Exception {
+        when(supportRepository.findByUserId(userId)).thenReturn(Optional.of(support));
+        when(ticketRepository.findByIdVisibleToSupport(ticketId, support.getId())).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/support/tickets/{ticketId}/messages", ticketId))
+                .andExpect(status().isNotFound());
+
+        verifyNoInteractions(messageRepository);
+    }
+
+    @Test
+    void shouldListOnlyTicketsVisibleToTheAuthenticatedSupport() throws Exception {
+        Ticket unassigned = ticket(null, TicketStatus.PENDING);
+        when(supportRepository.findByUserId(userId)).thenReturn(Optional.of(support));
+        when(ticketRepository.findVisibleToSupport(support.getId())).thenReturn(List.of(unassigned));
+
+        mockMvc.perform(get("/support/tickets/all"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(ticketId.toString()));
+
+        verify(ticketRepository).findVisibleToSupport(support.getId());
+        verifyNoMoreInteractions(ticketRepository);
     }
 
     @Test

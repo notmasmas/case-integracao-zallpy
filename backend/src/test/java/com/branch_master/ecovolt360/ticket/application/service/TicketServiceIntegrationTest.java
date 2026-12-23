@@ -6,6 +6,7 @@ import com.branch_master.ecovolt360.ticket.application.dto.TicketBodyCategoryDTO
 import com.branch_master.ecovolt360.ticket.application.dto.TicketBodyEvaluateDTO;
 import com.branch_master.ecovolt360.ticket.application.dto.TicketBodyStatusDTO;
 import com.branch_master.ecovolt360.ticket.application.dto.TicketDetailsDTO;
+import com.branch_master.ecovolt360.ticket.application.dto.TicketSummaryDTO;
 import com.branch_master.ecovolt360.ticket.application.exception.TicketAlreadyAssignedException;
 import com.branch_master.ecovolt360.ticket.application.exception.TicketAlreadyClosedException;
 import com.branch_master.ecovolt360.ticket.application.exception.TicketAlreadyEvaluatedException;
@@ -21,9 +22,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -40,6 +43,7 @@ class TicketServiceIntegrationTest extends AbstractIntegrationTest {
     private static final UUID SUPPORT_ID = UUID.fromString("44444444-4444-4444-4444-444444444444");
     private static final UUID OTHER_SUPPORT_USER = UUID.fromString("b2000000-0000-0000-0000-000000000002");
     private static final UUID PENDING_TICKET = UUID.fromString("f0000000-0000-0000-0000-000000000001");
+    private static final UUID OTHER_SUPPORT_TICKET = UUID.fromString("f0000000-0000-0000-0000-000000000002");
     private static final UUID PENDING_SUPPORT_USER = UUID.fromString("b2000000-0000-0000-0000-000000000001");
     private static final UUID PENDING_CUSTOMER_USER = UUID.fromString("b1000000-0000-0000-0000-000000000001");
     private static final UUID CLOSED_TICKET = UUID.fromString("f0000000-0000-0000-0000-000000000006");
@@ -135,6 +139,38 @@ class TicketServiceIntegrationTest extends AbstractIntegrationTest {
 
         TicketDetailsDTO unchanged = ticketService.resumeAfterCustomerReply(PENDING_CUSTOMER_USER, PENDING_TICKET);
         assertEquals(TicketStatus.PENDING, unchanged.status());
+    }
+
+    // SCRUM-216: suporte vê os próprios chamados e os sem responsável, nunca os de outro suporte.
+    @Test
+    void shouldListOwnAndUnassignedTicketsForTheSupport() {
+        List<UUID> tickets = ticketService.listAvailableSupportTickets(PENDING_SUPPORT_USER).stream()
+                .map(TicketSummaryDTO::id)
+                .toList();
+
+        assertTrue(tickets.contains(PENDING_TICKET));
+        assertTrue(tickets.contains(UNASSIGNED_TICKET));
+        assertFalse(tickets.contains(OTHER_SUPPORT_TICKET));
+    }
+
+    @Test
+    void shouldOpenMessagesOfOwnAndUnassignedTicketsOnly() {
+        assertEquals(0, ticketService.listSupportMessages(PENDING_SUPPORT_USER, PENDING_TICKET, 0).page());
+        assertEquals(0, ticketService.listSupportMessages(PENDING_SUPPORT_USER, UNASSIGNED_TICKET, 0).page());
+        assertThrows(TicketNotFoundException.class,
+                () -> ticketService.listSupportMessages(PENDING_SUPPORT_USER, OTHER_SUPPORT_TICKET, 0));
+    }
+
+    @Test
+    void shouldRejectStatusChangeOnTicketOfAnotherSupport() {
+        assertThrows(TicketNotFoundException.class, () -> ticketService.updateStatus(
+                OTHER_SUPPORT_USER, PENDING_TICKET, new TicketBodyStatusDTO(TicketStatus.IN_PROGRESS)));
+        assertEquals(TicketStatus.PENDING, ticketRepository.findById(PENDING_TICKET).orElseThrow().getStatus());
+    }
+
+    @Test
+    void shouldKeepManagerAccessToMessagesOfAnyTicket() {
+        assertEquals(0, ticketService.listManagerMessages(OTHER_SUPPORT_TICKET, 0).page());
     }
 
     @Test
