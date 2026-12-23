@@ -1,0 +1,28 @@
+.charts {
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+}
+
+.chart {
+  min-width: 0;
+  width: 100%;
+}
+
+.status {
+  font-family: var(--font-family);
+  font-size: 14px;
+  line-height: 20px;
+  color: #616161;
+}
+
+@media (min-width: 64rem) {
+  .charts {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .chart {
+    flex: 3 1 0;
+  }
+}

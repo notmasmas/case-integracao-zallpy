@@ -28,6 +28,25 @@
   background-color: var(--color-surface-white);
 }
 
+.customer-panel-summary__card--link {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.customer-panel-summary__card--link:hover {
+  border-color: var(--color-primary);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.customer-panel-summary__card--link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .customer-panel-summary__title {
   display: flex;
   justify-content: space-between;

@@ -18,6 +18,7 @@ import ManagerPanelHome from "./pages/ManagerPanelHome/ManagerPanelHome";
 import ManagerTickets from "./pages/ManagerTickets/ManagerTickets";
 import FaqRoute from "./routes/FaqRoute";
 import PanelFaqPage from "./pages/PanelFaqPage/PanelFaqPage";
+import CustomerMonitoring from "./pages/CustomerMonitoring/CustomerMonitoring";
 
 function App() {
   return (
@@ -44,6 +45,10 @@ function App() {
                 <Route
                   path={paths.customer.tickets}
                   element={<SupportTicket />}
+                />
+                <Route
+                  path={paths.customer.monitoring}
+                  element={<CustomerMonitoring />}
                 />
               </Route>
             </Route>
