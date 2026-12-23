@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import axios from "axios";
 import api from "./api";
 
 export type CustomerProject = {
@@ -39,6 +40,17 @@ export function projectStatusLabel(status: string | null): string {
     projectStatusLabels[status] ??
     status.toLocaleLowerCase("pt-BR").replaceAll("_", " ")
   );
+}
+
+export function projectErrorMessage(error: unknown, defaultMessage: string): string {
+  if (!axios.isAxiosError(error)) {
+    return defaultMessage;
+  }
+  if (!error.response) {
+    return `${defaultMessage} Tente novamente mais tarde.`;
+  }
+  const { status } = error.response;
+  return status === 403 || status === 404 ? "Projeto não está disponível" : defaultMessage;
 }
 
 export async function listCustomerProjects(): Promise<CustomerProject[]> {
@@ -117,12 +129,15 @@ export function useProjectIndicators(
           setState({ key, indicators, error: null });
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (active) {
           setState({
             key,
             indicators: null,
-            error: "Não foi possível carregar os indicadores do projeto.",
+            error: projectErrorMessage(
+              error,
+              "Não foi possível carregar os indicadores do projeto.",
+            ),
           });
         }
       });
@@ -181,10 +196,10 @@ export function useCustomerProjects() {
           setError(null);
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (active) {
           setProjects([]);
-          setError("Não foi possível carregar os projetos.");
+          setError(projectErrorMessage(error, "Não foi possível carregar os projetos."));
         }
       })
       .finally(() => {

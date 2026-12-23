@@ -38,6 +38,7 @@ function MonitoringCharts() {
     isAllSelected,
     period,
     loading: loadingProjects,
+    error: projectsError,
   } = useSelectedProject();
   const periodOption = monitoringPeriodOption(period);
 
@@ -77,8 +78,13 @@ function MonitoringCharts() {
     return <Text className={styles.status}>Carregando gráficos...</Text>;
   }
 
-  if (generation.error) {
-    return <Text className={styles.status}>{generation.error}</Text>;
+  const error = projectsError ?? generation.error;
+  if (error) {
+    return (
+      <Text role="alert" className={styles.status}>
+        {error}
+      </Text>
+    );
   }
 
   if (!chartData) {

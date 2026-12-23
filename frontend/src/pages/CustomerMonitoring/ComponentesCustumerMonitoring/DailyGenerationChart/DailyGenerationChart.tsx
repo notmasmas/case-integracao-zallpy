@@ -101,7 +101,8 @@ function DailyGenerationChart({
         <ResponsiveContainer width="100%" height={180}>
           <BarChart
             data={rows}
-            barSize={12}
+            // Até 12px; afina sozinha quando há muitas barras (30 dias) em telas estreitas.
+            maxBarSize={12}
             margin={{ top: 8, right: 4, bottom: 0, left: 0 }}
             accessibilityLayer
           >

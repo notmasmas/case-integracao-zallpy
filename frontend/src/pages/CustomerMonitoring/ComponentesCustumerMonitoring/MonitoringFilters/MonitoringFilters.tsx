@@ -23,7 +23,8 @@ function MonitoringFilters() {
   const placeholder = loading
     ? "Carregando projetos..."
     : error
-      ? error
+      ? // A mensagem completa aparece na área dos gráficos.
+        "Projetos indisponíveis"
       : "Nenhum projeto encontrado";
   const hasProjects = projects.length > 0;
 

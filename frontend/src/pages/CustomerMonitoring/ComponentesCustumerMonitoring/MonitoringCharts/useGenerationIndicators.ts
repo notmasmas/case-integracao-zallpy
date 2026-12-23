@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   getProjectIndicators,
+  projectErrorMessage,
   type ProjectIndicators,
   type ProjectIndicatorsPeriod,
 } from "../../../../api/projects";
@@ -45,12 +46,12 @@ export function useGenerationIndicators(
           setState({ key, byProject, error: null });
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (active) {
           setState({
             key,
             byProject: null,
-            error: "Não foi possível carregar a geração do projeto.",
+            error: projectErrorMessage(error, "Não foi possível carregar a geração do projeto."),
           });
         }
       });
