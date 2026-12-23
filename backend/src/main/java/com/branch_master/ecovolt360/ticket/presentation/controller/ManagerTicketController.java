@@ -54,6 +54,6 @@ public class ManagerTicketController {
     @GetMapping("/{ticketId}/messages")
     public ResponseEntity<MessagePageDTO> listMessages(@PathVariable UUID ticketId,
                                                        @RequestParam(defaultValue = "0") @Min(0) int page) {
-        return ResponseEntity.ok(ticketService.listSupportMessages(ticketId, page));
+        return ResponseEntity.ok(ticketService.listManagerMessages(ticketId, page));
     }
 }

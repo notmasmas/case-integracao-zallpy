@@ -48,8 +48,8 @@ public class SupportTicketController {
     }
 
     @GetMapping("/all")
-    public ResponseEntity<List<TicketSummaryDTO>> listAllTickets() {
-        return ResponseEntity.ok(ticketService.listAllTickets());
+    public ResponseEntity<List<TicketSummaryDTO>> listAllTickets(@CurrentUser AuthenticatedUser currentUser) {
+        return ResponseEntity.ok(ticketService.listAvailableSupportTickets(currentUser.userId()));
     }
 
     @PatchMapping("/{ticketId}/status")
@@ -70,8 +70,9 @@ public class SupportTicketController {
 
     @GetMapping("/{ticketId}/messages")
     public ResponseEntity<MessagePageDTO> listMessages(@PathVariable UUID ticketId,
-                                                       @RequestParam(defaultValue = "0") @Min(0) int page) {
-        return ResponseEntity.ok(ticketService.listSupportMessages(ticketId, page));
+                                                       @RequestParam(defaultValue = "0") @Min(0) int page,
+                                                       @CurrentUser AuthenticatedUser currentUser) {
+        return ResponseEntity.ok(ticketService.listSupportMessages(currentUser.userId(), ticketId, page));
     }
 
     @PostMapping("/{ticketId}/messages")
