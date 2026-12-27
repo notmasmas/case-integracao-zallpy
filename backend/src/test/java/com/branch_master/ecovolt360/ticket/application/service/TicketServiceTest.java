@@ -9,6 +9,8 @@ import com.branch_master.ecovolt360.customer.domain.repository.CustomerRepositor
 import com.branch_master.ecovolt360.messages.application.dto.MessagePageDTO;
 import com.branch_master.ecovolt360.messages.domain.entity.Message;
 import com.branch_master.ecovolt360.messages.domain.repository.MessageRepository;
+import com.branch_master.ecovolt360.project.application.exception.ProjectNotFoundException;
+import com.branch_master.ecovolt360.project.domain.repository.ProjectRepository;
 import com.branch_master.ecovolt360.support.domain.entity.Support;
 import com.branch_master.ecovolt360.support.domain.repository.SupportRepository;
 import com.branch_master.ecovolt360.ticket.application.dto.TicketBodyCategoryDTO;
@@ -73,6 +75,9 @@ class TicketServiceTest {
     @Mock
     private SupportRepository supportRepository;
 
+    @Mock
+    private ProjectRepository projectRepository;
+
     private TicketService ticketService;
 
     @BeforeEach
@@ -82,7 +87,8 @@ class TicketServiceTest {
                 customerRepository,
                 messageRepository,
                 userRepository,
-                supportRepository
+                supportRepository,
+                projectRepository
         );
     }
 
@@ -96,6 +102,7 @@ class TicketServiceTest {
         Customer customer = new Customer(userId);
         customer.setId(customerId);
         when(customerRepository.findByUserId(userId)).thenReturn(Optional.of(customer));
+        when(projectRepository.existsByIdAndCustomerId(projectId, customerId)).thenReturn(true);
         when(ticketRepository.save(any(Ticket.class))).thenAnswer(invocation -> {
             Ticket ticket = invocation.getArgument(0);
             ticket.setId(ticketId);
@@ -120,6 +127,27 @@ class TicketServiceTest {
         assertFalse(result.isEvaluated());
         assertNull(result.evaluate());
         assertNull(result.evaluateComment());
+    }
+
+    @Test
+    void shouldRejectTicketCreationWhenProjectIsNotFromCustomer() {
+        UUID userId = UUID.fromString("11111111-1111-1111-1111-111111111111");
+        UUID customerId = UUID.fromString("22222222-2222-2222-2222-222222222222");
+        UUID projectId = UUID.fromString("33333333-3333-3333-3333-333333333333");
+
+        Customer customer = new Customer(userId);
+        customer.setId(customerId);
+        when(customerRepository.findByUserId(userId)).thenReturn(Optional.of(customer));
+        when(projectRepository.existsByIdAndCustomerId(projectId, customerId)).thenReturn(false);
+
+        assertThrows(
+                ProjectNotFoundException.class,
+                () -> ticketService.processTicket(
+                        userId,
+                        new TicketBodyDTO(projectId, "Painel solar", "Inversor sem comunicacao")
+                )
+        );
+        verify(ticketRepository, never()).save(any(Ticket.class));
     }
 
     @Test

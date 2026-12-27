@@ -4,6 +4,7 @@ import com.branch_master.ecovolt360.auth.domain.entity.User;
 import com.branch_master.ecovolt360.auth.domain.repository.UserRepository;
 import com.branch_master.ecovolt360.customer.domain.repository.CustomerRepository;
 import com.branch_master.ecovolt360.messages.domain.repository.MessageRepository;
+import com.branch_master.ecovolt360.project.domain.repository.ProjectRepository;
 import com.branch_master.ecovolt360.support.domain.entity.Support;
 import com.branch_master.ecovolt360.support.domain.repository.SupportRepository;
 import com.branch_master.ecovolt360.ticket.application.dto.TicketFilter;
@@ -58,6 +59,9 @@ class ManagerTicketControllerTest {
     @Mock
     private SupportRepository supportRepository;
 
+    @Mock
+    private ProjectRepository projectRepository;
+
     private MockMvc mockMvc;
 
     private final UUID ticketId = UUID.randomUUID();
@@ -69,7 +73,8 @@ class ManagerTicketControllerTest {
                 customerRepository,
                 messageRepository,
                 userRepository,
-                supportRepository
+                supportRepository,
+                projectRepository
         );
 
         // Com @Validated na classe, o Spring MVC não valida @Min sozinho: quem valida é o proxy AOP

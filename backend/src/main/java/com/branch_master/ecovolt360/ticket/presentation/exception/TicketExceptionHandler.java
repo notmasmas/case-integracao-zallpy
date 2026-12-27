@@ -1,6 +1,7 @@
 package com.branch_master.ecovolt360.ticket.presentation.exception;
 
 import com.branch_master.ecovolt360.auth.presentation.dto.ApiError;
+import com.branch_master.ecovolt360.project.application.exception.ProjectNotFoundException;
 import com.branch_master.ecovolt360.ticket.application.exception.TicketAlreadyAssignedException;
 import com.branch_master.ecovolt360.ticket.application.exception.TicketAlreadyClosedException;
 import com.branch_master.ecovolt360.ticket.application.exception.TicketAlreadyEvaluatedException;
@@ -96,6 +97,13 @@ public class TicketExceptionHandler {
     @ExceptionHandler(TicketNotFoundException.class)
     public ResponseEntity<ApiError> handleTicketNotFound(TicketNotFoundException exception) {
         ApiError error = new ApiError("TICKET_NOT_FOUND", exception.getMessage(), Map.of());
+
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error);
+    }
+
+    @ExceptionHandler(ProjectNotFoundException.class)
+    public ResponseEntity<ApiError> handleProjectNotFound(ProjectNotFoundException exception) {
+        ApiError error = new ApiError("PROJECT_NOT_FOUND", exception.getMessage(), Map.of());
 
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error);
     }
