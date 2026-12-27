@@ -1,73 +1,135 @@
 import { Box } from "@chakra-ui/react";
+import axios from "axios";
 import { toaster } from "../../../components/ui/toaster";
 import { useState } from "react";
 import "./SupportTicketModal.css";
 import { MdClose } from "react-icons/md";
 import { BsSendArrowUp } from "react-icons/bs";
 import { useAuth } from "../../../context/AuthContext";
+import { useCustomerProjects } from "../../../api/projects";
+import { createTicket, type CustomerTicket } from "../../../api/tickets";
 
 type SupportTicketModalProps = {
   isOpen: boolean;
   onClose: () => void;
-};
-type SupportTicketFormData = {
-  projectId: string;
-  subject: string;
-  body: string;
+  onCreated: (ticket: CustomerTicket) => void;
 };
 
-function SupportTicketModal({ isOpen, onClose }: SupportTicketModalProps) {
-  const { session } = useAuth();
-  const [subject, setSubject] = useState<string>("");
-  const [body, setBody] = useState<string>("");
+type NewTicketDialogProps = Omit<SupportTicketModalProps, "isOpen">;
 
+function SupportTicketModal({ isOpen, onClose, onCreated }: SupportTicketModalProps) {
   if (!isOpen) {
     return null;
   }
 
-  const submitTicket = (formData: SupportTicketFormData): void => {
-    if (!formData.body.trim() && !formData.subject.trim()) {
-      toaster.create({
-        title: "Preencha os campos obrigatórios",
-        description: "Preencha o título e a descrição do chamado.",
-        type: "error",
-      });
-      return;
-    }
-    if (!formData.subject.trim()) {
-      toaster.create({
-        title: "Título obrigatório",
-        description: "Preencha o título do chamado.",
-        type: "error",
-      });
-      return;
-    }
+  return <NewTicketDialog onClose={onClose} onCreated={onCreated} />;
+}
 
-    if (!formData.body.trim()) {
-      toaster.create({
-        title: "Descrição obrigatória",
-        description: "Preencha a descrição do chamado.",
-        type: "error",
-      });
-      return;
-    }
-
+function showCreateTicketError(error: unknown) {
+  if (!axios.isAxiosError<{ code?: string; message?: string }>(error)) {
     toaster.create({
-      title: "Chamado enviado",
-      description: "Seu chamado foi enviado com sucesso.",
-      type: "success",
+      title: "Não foi possível enviar o chamado",
+      description: "Tente novamente.",
+      type: "error",
     });
+    return;
+  }
 
-    onClose();
-    setSubject("");
-    setBody("");
+  const response = error.response;
+  if (!response) {
+    toaster.create({
+      title: "Erro ao enviar o chamado",
+      description: "Não foi possível conectar ao servidor.",
+      type: "error",
+    });
+    return;
+  }
+
+  if (response.status === 404 && response.data?.code === "PROJECT_NOT_FOUND") {
+    toaster.create({
+      title: "Projeto não encontrado",
+      description: "Selecione outro projeto e tente novamente.",
+      type: "error",
+    });
+    return;
+  }
+
+  if (response.status === 400) {
+    toaster.create({
+      title: "Não foi possível enviar o chamado",
+      description: response.data?.message ?? "Verifique os campos informados.",
+      type: "error",
+    });
+    return;
+  }
+
+  toaster.create({
+    title: "Não foi possível enviar o chamado",
+    description: "Tente novamente.",
+    type: "error",
+  });
+}
+
+function NewTicketDialog({ onClose, onCreated }: NewTicketDialogProps) {
+  const { session } = useAuth();
+  const { projects, error: projectsError, loading: projectsLoading } = useCustomerProjects();
+  const [chosenProjectId, setChosenProjectId] = useState<string>("");
+  const [subject, setSubject] = useState<string>("");
+  const [body, setBody] = useState<string>("");
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+
+  const projectId =
+    chosenProjectId || (projects.length === 1 ? projects[0].id : "");
+  const projectsUnavailable =
+    projectsLoading || projectsError !== null || projects.length === 0;
+  const canSubmit =
+    !projectsUnavailable &&
+    projectId !== "" &&
+    subject.trim() !== "" &&
+    body.trim() !== "" &&
+    !isSubmitting;
+
+  const submitTicket = async (): Promise<void> => {
+    if (!canSubmit) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const ticket = await createTicket({ projectId, title: subject, description: body });
+      toaster.create({
+        title: "Chamado enviado",
+        description: "Seu chamado foi enviado com sucesso.",
+        type: "success",
+      });
+      onCreated(ticket);
+      onClose();
+    } catch (error) {
+      showCreateTicketError(error);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
+
+  const projectStatusMessage = projectsLoading
+    ? "Carregando projetos..."
+    : projectsError
+      ? "Não foi possível carregar os projetos."
+      : projects.length === 0
+        ? "Nenhum projeto disponível para abrir chamado."
+        : null;
+
   return (
-    <Box className="support-ticket-modal">
+    <Box
+      className="support-ticket-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="support-ticket-modal-title"
+    >
       <Box className="support-ticket-modal__header">
         <Box className="support-ticket-modal__title">
-          <h3>Novo chamado de suporte</h3>
-          <button onClick={onClose}>
+          <h3 id="support-ticket-modal-title">Novo chamado de suporte</h3>
+          <button type="button" aria-label="Fechar" onClick={onClose}>
             <MdClose aria-hidden="true" />
           </button>
         </Box>
@@ -81,28 +143,44 @@ function SupportTicketModal({ isOpen, onClose }: SupportTicketModalProps) {
           <span> Cliente solicitante:</span>
           <p title={session?.name}>{session?.name}</p>
         </Box>
-        <Box className="support-ticket-modal__informations__item2">
-          <span> ID do projeto:</span>
-          <p>SOLAR-7842-RS</p>
-        </Box>
       </Box>
       <Box className="support-ticket-modal__form_body">
         <form
           className="support-ticket-modal__form"
           onSubmit={(event) => {
             event.preventDefault();
-            submitTicket({
-              projectId: "SOLAR-7842-RS",
-              subject,
-              body,
-            });
+            void submitTicket();
           }}
         >
+          <Box className="support-ticket-project">
+            <label htmlFor="support-ticket-project">Projeto *</label>
+            {projectStatusMessage ? (
+              <p className="support-ticket-project__status" role="status">
+                {projectStatusMessage}
+              </p>
+            ) : (
+              <select
+                id="support-ticket-project"
+                value={projectId}
+                onChange={(event) => setChosenProjectId(event.target.value)}
+              >
+                {projects.length > 1 && (
+                  <option value="" disabled>
+                    Selecione o projeto
+                  </option>
+                )}
+                {projects.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Box>
           <Box className="support-ticket-title">
-            <label htmlFor="category">Título *</label>
+            <label htmlFor="support-ticket-subject">Título *</label>
             <input
-              aria-valuemax={20}
-              id="subject"
+              id="support-ticket-subject"
               type="text"
               maxLength={20}
               value={subject}
@@ -113,10 +191,9 @@ function SupportTicketModal({ isOpen, onClose }: SupportTicketModalProps) {
             </span>
           </Box>
           <Box className="support-ticket-description">
-            <label htmlFor="description">Descrição *</label>
+            <label htmlFor="support-ticket-body">Descrição *</label>
             <textarea
-              aria-valuemax={150}
-              id="body"
+              id="support-ticket-body"
               maxLength={150}
               value={body}
               onChange={(event) => setBody(event.target.value)}
@@ -126,9 +203,9 @@ function SupportTicketModal({ isOpen, onClose }: SupportTicketModalProps) {
             </span>
           </Box>
           <Box className="support-ticket-modal__form__button">
-            <button type="submit" disabled={!subject.trim() || !body.trim()}>
+            <button type="submit" disabled={!canSubmit}>
               <BsSendArrowUp aria-hidden="true" />
-              Registrar chamado
+              {isSubmitting ? "Enviando..." : "Registrar chamado"}
             </button>
           </Box>
         </form>
@@ -136,4 +213,5 @@ function SupportTicketModal({ isOpen, onClose }: SupportTicketModalProps) {
     </Box>
   );
 }
+
 export default SupportTicketModal;

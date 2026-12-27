@@ -157,6 +157,31 @@ export async function listSupportTickets(): Promise<CustomerTicket[]> {
 }
 
 
+export type NewTicket = {
+  projectId: string;
+  title: string;
+  description: string;
+};
+
+type CreatedTicketResponse = Omit<TicketSummaryResponse, "isEvaluated"> & {
+  isEvaluated?: boolean;
+  // O record do backend não anota isEvaluated: dependendo do Jackson, chega como "evaluated".
+  evaluated?: boolean;
+};
+
+export async function createTicket(ticket: NewTicket): Promise<CustomerTicket> {
+  const response = await api.post<CreatedTicketResponse>("/tickets", {
+    projectId: ticket.projectId,
+    title: ticket.title.trim(),
+    description: ticket.description.trim(),
+  });
+  const created = response.data;
+  return toCustomerTicket({
+    ...created,
+    isEvaluated: created.isEvaluated ?? created.evaluated ?? false,
+  });
+}
+
 export async function evaluateTicket(
   ticketId: string,
   evaluation: number,
@@ -297,7 +322,11 @@ export function useCustomerTickets() {
     );
   };
 
-  return { tickets, error, loading, markTicketEvaluated, updateTicket };
+  const addTicket = (newTicket: CustomerTicket) => {
+    setTickets((current) => [newTicket, ...current]);
+  };
+
+  return { tickets, error, loading, markTicketEvaluated, updateTicket, addTicket };
 }
 
 export function useAllTickets() {

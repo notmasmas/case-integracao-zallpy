@@ -35,6 +35,7 @@ function SupportTicket() {
     loading,
     markTicketEvaluated,
     updateTicket,
+    addTicket,
   } = useCustomerTickets();
   const ticketResolvedCount = tickets.filter(
     (ticket) => ticket.status === "resolved",
@@ -132,7 +133,11 @@ function SupportTicket() {
           </button>
         </Box>
       </Box>
-      <SupportTicketModal isOpen={isModalOpen} onClose={onCloseModal} />
+      <SupportTicketModal
+        isOpen={isModalOpen}
+        onClose={onCloseModal}
+        onCreated={addTicket}
+      />
 
       <SupportTicketList
         tickets={tickets}
