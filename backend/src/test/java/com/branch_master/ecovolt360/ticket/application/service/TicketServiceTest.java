@@ -138,23 +138,77 @@ class TicketServiceTest {
     }
 
     @Test
-    void shouldListAllTicketsWithSupportName() {
+    void shouldListAvailableTicketsVisibleToTheSupportWithSupportName() {
         UUID supportId = UUID.fromString("55555555-5555-5555-5555-555555555555");
         UUID supportUserId = UUID.fromString("66666666-6666-6666-6666-666666666666");
-        Ticket ticket = ticketWithSupport("Chamado aberto", supportId);
+        Ticket own = ticketWithSupport("Chamado aberto", supportId);
+        Ticket unassigned = ticketWithSupport("Chamado sem responsável", null);
         Support support = new Support(supportUserId);
         support.setId(supportId);
         User supportUser = mock(User.class);
         when(supportUser.getName()).thenReturn("Ana Suporte");
-        when(ticketRepository.findAll()).thenReturn(List.of(ticket));
+        when(supportRepository.findByUserId(supportUserId)).thenReturn(Optional.of(support));
+        when(ticketRepository.findVisibleToSupport(supportId)).thenReturn(List.of(own, unassigned));
         when(supportRepository.findById(supportId)).thenReturn(Optional.of(support));
         when(userRepository.findByIdIn(List.of(supportUserId))).thenReturn(List.of(supportUser));
 
-        List<TicketSummaryDTO> result = ticketService.listAllTickets();
+        List<TicketSummaryDTO> result = ticketService.listAvailableSupportTickets(supportUserId);
 
-        assertEquals(1, result.size());
+        assertEquals(2, result.size());
         assertEquals("Chamado aberto", result.getFirst().title());
         assertEquals("Ana Suporte", result.getFirst().supportName());
+        assertEquals("", result.get(1).supportName());
+        verify(ticketRepository, never()).findByFilter(any());
+    }
+
+    @Test
+    void shouldRejectAvailableTicketListWhenUserIsNotSupport() {
+        UUID userId = UUID.fromString("66666666-6666-6666-6666-666666666666");
+        when(supportRepository.findByUserId(userId)).thenReturn(Optional.empty());
+
+        assertThrows(ForbiddenException.class, () -> ticketService.listAvailableSupportTickets(userId));
+        verifyNoInteractions(ticketRepository);
+    }
+
+    @Test
+    void shouldListMessagesOfTicketVisibleToTheSupport() {
+        UUID userId = UUID.fromString("66666666-6666-6666-6666-666666666666");
+        UUID supportId = UUID.fromString("55555555-5555-5555-5555-555555555555");
+        UUID ticketId = UUID.fromString("44444444-4444-4444-4444-444444444444");
+        Ticket ticket = withId(ticketWithSupport("Chamado sem responsável", null), ticketId);
+        when(supportRepository.findByUserId(userId)).thenReturn(Optional.of(supportWithId(supportId, userId)));
+        when(ticketRepository.findByIdVisibleToSupport(ticketId, supportId)).thenReturn(Optional.of(ticket));
+        when(messageRepository.findByTicketId(ticketId)).thenReturn(List.of());
+
+        MessagePageDTO result = ticketService.listSupportMessages(userId, ticketId, 0);
+
+        assertEquals(0, result.totalMessages());
+        verify(ticketRepository, never()).findById(any());
+    }
+
+    @Test
+    void shouldNotListMessagesOfTicketOfAnotherSupport() {
+        UUID userId = UUID.fromString("66666666-6666-6666-6666-666666666666");
+        UUID supportId = UUID.fromString("55555555-5555-5555-5555-555555555555");
+        UUID ticketId = UUID.fromString("44444444-4444-4444-4444-444444444444");
+        when(supportRepository.findByUserId(userId)).thenReturn(Optional.of(supportWithId(supportId, userId)));
+        when(ticketRepository.findByIdVisibleToSupport(ticketId, supportId)).thenReturn(Optional.empty());
+
+        assertThrows(TicketNotFoundException.class, () -> ticketService.listSupportMessages(userId, ticketId, 0));
+        verifyNoInteractions(messageRepository);
+    }
+
+    @Test
+    void shouldListManagerMessagesWithoutCheckingOwner() {
+        UUID ticketId = UUID.fromString("44444444-4444-4444-4444-444444444444");
+        Ticket ticket = withId(ticketWithSupport("Chamado de outro suporte", UUID.randomUUID()), ticketId);
+        when(ticketRepository.findById(ticketId)).thenReturn(Optional.of(ticket));
+        when(messageRepository.findByTicketId(ticketId)).thenReturn(List.of());
+
+        MessagePageDTO result = ticketService.listManagerMessages(ticketId, 0);
+
+        assertEquals(0, result.totalMessages());
+        verifyNoInteractions(supportRepository);
     }
 
     @Test

@@ -32,11 +32,6 @@ public class JpaTicketRepository implements TicketRepository {
     }
 
     @Override
-    public List<Ticket> findAll() {
-        return repository.findAll();
-    }
-
-    @Override
     public List<Ticket> findByFilter(TicketFilter filter) {
         Specification<Ticket> specification = (root, query, builder) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -76,6 +71,16 @@ public class JpaTicketRepository implements TicketRepository {
     @Override
     public List<Ticket> findBySupportId(UUID supportId) {
         return repository.findBySupportIdOrderByCreatedAtDesc(supportId);
+    }
+
+    @Override
+    public List<Ticket> findVisibleToSupport(UUID supportId) {
+        return repository.findVisibleToSupport(supportId);
+    }
+
+    @Override
+    public Optional<Ticket> findByIdVisibleToSupport(UUID ticketId, UUID supportId) {
+        return repository.findByIdVisibleToSupport(ticketId, supportId);
     }
 
     @Override
