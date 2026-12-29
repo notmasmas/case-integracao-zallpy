@@ -7,7 +7,7 @@
 - **Arquivo de testes:** CustomerTicketControllerTest.java
 - **Framework de testes:** JUnit 5, Mockito, Spring MockMvc (standalone)
 - **Dependências simuladas:** TicketService
-- **Responsabilidade do serviço:** API HTTP do cliente: criar, listar, detalhar, avaliar, status e categoria. Advice: `TicketExceptionHandler`, `AccessExceptionHandler`.
+- **Responsabilidade do serviço:** API HTTP do cliente: criar, listar, detalhar, avaliar, retomar chamado após resposta e alterar categoria. Advice: `TicketExceptionHandler`, `AccessExceptionHandler`.
 
 ---
 
@@ -110,21 +110,22 @@ PATCH de avaliação e 409 se já avaliado.
 
 ---
 
-### 3.5. updateStatus
+### 3.5. resumeAfterCustomerReply
 
-**Método:** updateStatus()
+**Método:** resumeAfterCustomerReply()
 
 **Objetivo:**
-PATCH de status do cliente.
+PATCH sem body em `/tickets/{id}/status` retoma o chamado após resposta do cliente (delega para `resumeAfterCustomerReply`; não aceita body de status).
 
 #### Teste 07 — shouldUpdateStatus
 
 - **Cenário:** Service devolve `details()`.
-- **Entrada:** PATCH status `IN_PROGRESS`.
-- **Comportamento esperado:** 200 com id do ticket.
+- **Entrada:** PATCH `/tickets/{id}/status` sem body.
+- **Comportamento esperado:** 200 com id do ticket; `verify` que `resumeAfterCustomerReply(USER_ID, TICKET_ID)` foi chamado.
 - **Validações (Assertions):**
   - Status 200, `$.id`.
-- **Resultado:** Aprovado se o 200 bater.
+  - `verify(ticketService).resumeAfterCustomerReply(USER_ID, TICKET_ID)`.
+- **Resultado:** Aprovado se o 200 e o verify passarem.
 
 ---
 
@@ -169,7 +170,8 @@ PATCH de categoria.
 
 | Regra de negócio | Teste relacionado | Coberto? |
 |---|---|---|
-| CRUD HTTP do cliente | Testes 01–03, 05, 07, 08 | Sim |
+| CRUD HTTP do cliente | Testes 01–03, 05, 08 | Sim |
+| Retomada após resposta | Teste 07 | Sim |
 | 404 / 409 de ticket | Testes 04 e 06 | Sim |
 | Ownership, avaliação, corridas | TicketServiceTest | Não |
 

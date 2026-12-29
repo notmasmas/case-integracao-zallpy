@@ -7,13 +7,13 @@
 - **Arquivo de testes:** TicketServiceTest.java
 - **Framework de testes:** JUnit 5, Mockito
 - **Dependências simuladas:** TicketRepository, CustomerRepository, MessageRepository, UserRepository, SupportRepository
-- **Responsabilidade do serviço:** Criar chamados, listar (cliente, suporte, todos), detalhar com paginação de mensagens, avaliar, alterar status e categoria.
+- **Responsabilidade do serviço:** Criar chamados, listar (cliente, suporte, todos), detalhar com paginação de mensagens, avaliar, alterar status do suporte e categoria.
 
 ---
 
 ## 2. Objetivo dos testes
 
-Proteger as regras de ownership e estado: só customer cria; só suporte lista os seus; detalhe e mensagens paginam; avaliação só em ticket fechável e ainda não avaliado; status não muda se já encerrado; categoria exige ticket existente. Inclui corridas em que `update*` devolve 0.
+Proteger as regras de ownership e estado: só customer cria; só suporte lista os seus; detalhe e mensagens paginam; avaliação só em ticket fechável e ainda não avaliado; status (suporte) não muda se já encerrado; categoria exige ticket existente. Inclui corridas em que `update*` devolve 0.
 
 ---
 
