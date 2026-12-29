@@ -10,6 +10,7 @@ import com.branch_master.ecovolt360.customer.domain.repository.CustomerRepositor
 import com.branch_master.ecovolt360.messages.application.service.MessageService;
 import com.branch_master.ecovolt360.messages.domain.entity.Message;
 import com.branch_master.ecovolt360.messages.domain.repository.MessageRepository;
+import com.branch_master.ecovolt360.project.domain.repository.ProjectRepository;
 import com.branch_master.ecovolt360.support.domain.entity.Support;
 import com.branch_master.ecovolt360.support.domain.repository.SupportRepository;
 import com.branch_master.ecovolt360.ticket.application.service.TicketService;
@@ -64,6 +65,9 @@ class SupportTicketControllerTest {
     @Mock
     private SupportRepository supportRepository;
 
+    @Mock
+    private ProjectRepository projectRepository;
+
     private MockMvc mockMvc;
 
     private final UUID userId = UUID.randomUUID();
@@ -77,7 +81,8 @@ class SupportTicketControllerTest {
                 customerRepository,
                 messageRepository,
                 userRepository,
-                supportRepository
+                supportRepository,
+                projectRepository
         );
         MessageService messageService = new MessageService(
                 messageRepository,
@@ -211,7 +216,8 @@ class SupportTicketControllerTest {
                         customerRepository,
                         messageRepository,
                         userRepository,
-                        supportRepository
+                        supportRepository,
+                        projectRepository
                 )))
                 .setControllerAdvice(new TicketExceptionHandler(), new AccessExceptionHandler())
                 .setCustomArgumentResolvers(new CurrentUserArgumentResolver())

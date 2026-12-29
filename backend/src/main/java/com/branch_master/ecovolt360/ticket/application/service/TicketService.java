@@ -10,6 +10,8 @@ import com.branch_master.ecovolt360.messages.application.dto.MessageDTO;
 import com.branch_master.ecovolt360.messages.application.dto.MessagePageDTO;
 import com.branch_master.ecovolt360.messages.domain.entity.Message;
 import com.branch_master.ecovolt360.messages.domain.repository.MessageRepository;
+import com.branch_master.ecovolt360.project.application.exception.ProjectNotFoundException;
+import com.branch_master.ecovolt360.project.domain.repository.ProjectRepository;
 import com.branch_master.ecovolt360.support.domain.entity.Support;
 import com.branch_master.ecovolt360.support.domain.repository.SupportRepository;
 import com.branch_master.ecovolt360.ticket.application.dto.*;
@@ -46,23 +48,29 @@ public class TicketService {
     private final MessageRepository messageRepository;
     private final UserRepository userRepository;
     private final SupportRepository supportRepository;
+    private final ProjectRepository projectRepository;
 
     public TicketService(
             TicketRepository ticketRepository,
             CustomerRepository customerRepository,
             MessageRepository messageRepository,
             UserRepository userRepository,
-            SupportRepository supportRepository
+            SupportRepository supportRepository,
+            ProjectRepository projectRepository
     ) {
         this.ticketRepository = ticketRepository;
         this.customerRepository = customerRepository;
         this.messageRepository = messageRepository;
         this.userRepository = userRepository;
         this.supportRepository = supportRepository;
+        this.projectRepository = projectRepository;
     }
 
     public TicketDetailsDTO processTicket(UUID userId, TicketBodyDTO ticketDTO) {
         Customer customer = findCustomer(userId);
+        if (!projectRepository.existsByIdAndCustomerId(ticketDTO.projectId(), customer.getId())) {
+            throw new ProjectNotFoundException();
+        }
         Ticket newTicket = ticketRepository.save(new Ticket(
                 customer.getId(),
                 ticketDTO.projectId(),

@@ -4,6 +4,7 @@ import com.branch_master.ecovolt360.auth.application.dto.AuthenticatedUser;
 import com.branch_master.ecovolt360.auth.domain.entity.Role;
 import com.branch_master.ecovolt360.auth.presentation.exception.AccessExceptionHandler;
 import com.branch_master.ecovolt360.auth.presentation.security.CurrentUserArgumentResolver;
+import com.branch_master.ecovolt360.project.application.exception.ProjectNotFoundException;
 import com.branch_master.ecovolt360.ticket.application.dto.TicketBodyCategoryDTO;
 import com.branch_master.ecovolt360.ticket.application.dto.TicketBodyDTO;
 import com.branch_master.ecovolt360.ticket.application.dto.TicketBodyEvaluateDTO;
@@ -95,6 +96,25 @@ class CustomerTicketControllerTest {
                 .andExpect(jsonPath("$.id").value(TICKET_ID.toString()))
                 .andExpect(jsonPath("$.title").value("Painel solar"))
                 .andExpect(jsonPath("$.status").value("PENDING"));
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenProjectIsNotFromCustomer() throws Exception {
+        when(ticketService.processTicket(eq(USER_ID), any(TicketBodyDTO.class)))
+                .thenThrow(new ProjectNotFoundException());
+
+        mockMvc.perform(post("/tickets")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "projectId": "33333333-3333-3333-3333-333333333333",
+                                  "title": "Painel solar",
+                                  "description": "Inversor sem comunicacao"
+                                }
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("PROJECT_NOT_FOUND"))
+                .andExpect(jsonPath("$.message").value("Projeto não encontrado."));
     }
 
     @Test
