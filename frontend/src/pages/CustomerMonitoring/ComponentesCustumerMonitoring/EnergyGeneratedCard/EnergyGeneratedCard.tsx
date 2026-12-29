@@ -10,12 +10,15 @@ type EnergyGeneratedCardProps = {
   loading?: boolean;
   /** Mensagem de erro da requisição; quando presente, substitui o texto de apoio. */
   error?: string | null;
+  /** Período do seletor (US23), ex. "Últimas 24h". */
+  periodLabel?: string;
 };
 
 function EnergyGeneratedCard({
   totalKwh,
   loading = false,
   error = null,
+  periodLabel = "Últimos 30 dias",
 }: EnergyGeneratedCardProps) {
   const titleId = useId();
   const value = loading
@@ -34,7 +37,7 @@ function EnergyGeneratedCard({
       </Flex>
       <Text className={styles.value}>{value}</Text>
       <Text className={styles.label} role={error ? "alert" : undefined}>
-        {error && !loading ? error : "Nos últimos 30 dias"}
+        {error && !loading ? error : periodLabel}
       </Text>
     </Box>
   );

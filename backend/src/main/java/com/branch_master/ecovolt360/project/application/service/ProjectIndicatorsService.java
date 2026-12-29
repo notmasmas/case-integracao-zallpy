@@ -19,11 +19,13 @@ import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 public class ProjectIndicatorsService {
 
@@ -70,6 +72,14 @@ public class ProjectIndicatorsService {
         Map<LocalDateTime, BigDecimal> buckets = groupIntoBuckets(
                 indicators.series(), windowStart, lastBucket, periodFilter);
         ArrayList<ProjectIndicatorsDTO.Series> series = fillSeries(windowStart, lastBucket, periodFilter, buckets);
+        // Mesma regra do amountBrl (kWh sem arredondar × tarifa), barra a barra.
+        List<ProjectIndicatorsDTO.SavingsSeries> savingsSeries = series.stream()
+                .map(point -> new ProjectIndicatorsDTO.SavingsSeries(
+                        point.label(),
+                        buckets.getOrDefault(point.label(), BigDecimal.ZERO)
+                                .multiply(TARIFF_PER_KWH)
+                                .setScale(RESPONSE_SCALE, RoundingMode.HALF_UP)))
+                .toList();
 
         // Só o que caiu em alguma barra entra nos totais, para economia e CO2 baterem com o gráfico.
         BigDecimal unroundedPeriodKwh = buckets.values().stream()
@@ -100,7 +110,8 @@ public class ProjectIndicatorsService {
                 "PVGIS",
                 true,
                 new ProjectIndicatorsDTO.Energy(periodKwh, energyUnit(periodFilter), series),
-                new ProjectIndicatorsDTO.Savings(savingsAmount, accumulatedSavings, TARIFF_PER_KWH, true),
+                new ProjectIndicatorsDTO.Savings(
+                        savingsAmount, accumulatedSavings, TARIFF_PER_KWH, true, savingsSeries),
                 new ProjectIndicatorsDTO.Environmental(
                         co2Avoided, treesEquivalent, EMISSION_FACTOR_CO2_KG_KWH, true)
         );
@@ -115,7 +126,7 @@ public class ProjectIndicatorsService {
                 "PVGIS",
                 true,
                 new ProjectIndicatorsDTO.Energy(ZERO, energyUnit(periodFilter), java.util.List.of()),
-                new ProjectIndicatorsDTO.Savings(ZERO, ZERO, TARIFF_PER_KWH, true),
+                new ProjectIndicatorsDTO.Savings(ZERO, ZERO, TARIFF_PER_KWH, true, List.of()),
                 new ProjectIndicatorsDTO.Environmental(
                         ZERO, ZERO, EMISSION_FACTOR_CO2_KG_KWH, true)
         );
@@ -257,7 +268,8 @@ public class ProjectIndicatorsService {
                         sum(indicators.stream().map(result -> result.savings().amountBrl()).toList()),
                         sum(indicators.stream().map(result -> result.savings().accumulatedBrl()).toList()),
                         TARIFF_PER_KWH,
-                        true
+                        true,
+                        hasData ? aggregateSavingsSeries(indicators, now, periodFilter) : List.of()
                 ),
                 new ProjectIndicatorsDTO.Environmental(
                         sum(indicators.stream().map(result -> result.environmental().co2AvoidedKg()).toList()),
@@ -273,28 +285,47 @@ public class ProjectIndicatorsService {
             ZonedDateTime now,
             PeriodFilter periodFilter
     ) {
+        return totalsByLabel(indicators, now, periodFilter, indicator -> indicator.energy().series().stream()
+                .collect(Collectors.toMap(ProjectIndicatorsDTO.Series::label, ProjectIndicatorsDTO.Series::kwh)))
+                .entrySet().stream()
+                .map(entry -> new CustomerProjectIndicatorsDTO.Series(entry.getKey(), entry.getValue()))
+                .toList();
+    }
+
+    private List<ProjectIndicatorsDTO.SavingsSeries> aggregateSavingsSeries(
+            List<ProjectIndicatorsDTO> indicators,
+            ZonedDateTime now,
+            PeriodFilter periodFilter
+    ) {
+        return totalsByLabel(indicators, now, periodFilter, indicator -> indicator.savings().series().stream()
+                .collect(Collectors.toMap(
+                        ProjectIndicatorsDTO.SavingsSeries::label, ProjectIndicatorsDTO.SavingsSeries::amountBrl)))
+                .entrySet().stream()
+                .map(entry -> new ProjectIndicatorsDTO.SavingsSeries(entry.getKey(), entry.getValue()))
+                .toList();
+    }
+
+    /** Soma, barra a barra da janela, os valores de cada projeto (projeto sem valor na barra conta zero). */
+    private Map<LocalDateTime, BigDecimal> totalsByLabel(
+            List<ProjectIndicatorsDTO> indicators,
+            ZonedDateTime now,
+            PeriodFilter periodFilter,
+            Function<ProjectIndicatorsDTO, Map<LocalDateTime, BigDecimal>> valuesByLabel
+    ) {
         LocalDateTime windowStart = resolveWindowStart(now, periodFilter);
         LocalDateTime lastBucket = resolveLastBucket(now, windowStart, periodFilter);
-        List<Map<LocalDateTime, BigDecimal>> projectBuckets = new ArrayList<>();
-        for (ProjectIndicatorsDTO indicator : indicators) {
-            Map<LocalDateTime, BigDecimal> values = new HashMap<>();
-            for (ProjectIndicatorsDTO.Series point : indicator.energy().series()) {
-                values.put(point.label(), point.kwh());
-            }
-            projectBuckets.add(values);
-        }
+        List<Map<LocalDateTime, BigDecimal>> projectBuckets = indicators.stream().map(valuesByLabel).toList();
 
-        List<CustomerProjectIndicatorsDTO.Series> series = new ArrayList<>();
+        Map<LocalDateTime, BigDecimal> totals = new LinkedHashMap<>();
         LocalDateTime cursor = windowStart;
         while (!cursor.isAfter(lastBucket)) {
             LocalDateTime label = cursor;
-            BigDecimal total = sum(projectBuckets.stream()
+            totals.put(label, sum(projectBuckets.stream()
                     .map(values -> values.getOrDefault(label, ZERO))
-                    .toList());
-            series.add(new CustomerProjectIndicatorsDTO.Series(label, total));
+                    .toList()));
             cursor = nextBucket(cursor, periodFilter);
         }
-        return series;
+        return totals;
     }
 
     private BigDecimal sum(List<BigDecimal> values) {
