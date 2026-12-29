@@ -1,5 +1,5 @@
 import { Box } from "@chakra-ui/react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { BsArrowRight } from "react-icons/bs";
 import TicketStatusBadge from "../../components/TicketStatusBadge";
 import { categoryLabel, useCustomerTickets } from "../../api/tickets";
@@ -19,8 +19,8 @@ function CustomerPanelHome() {
           {customerSummaryMock.map((item) => {
             const Icon = item.icon;
 
-            return (
-              <Box key={item.id} className="customer-panel-summary__card">
+            const content = (
+              <>
                 <Box className="customer-panel-summary__title">
                   <p>{item.title}</p>
                   <Icon
@@ -37,6 +37,24 @@ function CustomerPanelHome() {
                 <p className="customer-panel-summary__description">
                   {item.description}
                 </p>
+              </>
+            );
+
+            if (item.href) {
+              return (
+                <Link
+                  key={item.id}
+                  to={item.href}
+                  className="customer-panel-summary__card customer-panel-summary__card--link"
+                >
+                  {content}
+                </Link>
+              );
+            }
+
+            return (
+              <Box key={item.id} className="customer-panel-summary__card">
+                {content}
               </Box>
             );
           })}

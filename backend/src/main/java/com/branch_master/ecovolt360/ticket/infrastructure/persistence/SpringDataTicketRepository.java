@@ -21,6 +21,21 @@ public interface SpringDataTicketRepository extends JpaRepository<Ticket, UUID>,
     List<Ticket> findByCustomerIdOrderByCreatedAtDesc(UUID customerId);
     List<Ticket> findBySupportIdOrderByCreatedAtDesc(UUID supportId);
 
+    @Query("""
+            select t from Ticket t
+             where t.supportId = :supportId
+                or t.supportId is null
+             order by t.createdAt desc
+            """)
+    List<Ticket> findVisibleToSupport(@Param("supportId") UUID supportId);
+
+    @Query("""
+            select t from Ticket t
+             where t.id = :id
+               and (t.supportId = :supportId or t.supportId is null)
+            """)
+    Optional<Ticket> findByIdVisibleToSupport(@Param("id") UUID id, @Param("supportId") UUID supportId);
+
     @Modifying(clearAutomatically = true)
     @Query("""
             update Ticket t

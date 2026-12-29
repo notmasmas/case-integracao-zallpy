@@ -63,6 +63,9 @@ export default function Sidebar() {
               <NavLink to={paths.customer.tickets}>Chamados</NavLink>
             </li>
             <li>
+              <NavLink to={paths.customer.monitoring}>Monitoramento</NavLink>
+            </li>
+            <li>
               <NavLink to={paths.faq}>FAQ</NavLink>
             </li>
           </>

@@ -3,7 +3,12 @@ package com.branch_master.ecovolt360.project.application.service;
 import com.branch_master.ecovolt360.energy.domain.entity.ProjectReadingIndicators;
 import com.branch_master.ecovolt360.energy.domain.repository.EnergyReadingRepository;
 import com.branch_master.ecovolt360.project.application.dto.ProjectIndicatorsDTO;
+import com.branch_master.ecovolt360.project.application.dto.CustomerProjectIndicatorsDTO;
+import com.branch_master.ecovolt360.auth.application.dto.AuthenticatedUser;
+import com.branch_master.ecovolt360.auth.domain.entity.Role;
+import com.branch_master.ecovolt360.project.application.dto.ProjectSummaryDTO;
 import com.branch_master.ecovolt360.project.application.enums.PeriodFilter;
+import com.branch_master.ecovolt360.project.domain.entity.ProjectStatus;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -30,8 +35,12 @@ class ProjectIndicatorsServiceTest {
     @Mock
     private EnergyReadingRepository energyReadingRepository;
 
+    @Mock
+    private ProjectService projectService;
+
     private ProjectIndicatorsService serviceAt(ZonedDateTime now) {
-        return new ProjectIndicatorsService(energyReadingRepository, Clock.fixed(now.toInstant(), ZoneId.of("UTC")));
+        return new ProjectIndicatorsService(
+                projectService, energyReadingRepository, Clock.fixed(now.toInstant(), ZoneId.of("UTC")));
     }
 
     private static ZonedDateTime saoPaulo(int year, int month, int day, int hour, int minute) {
@@ -268,5 +277,89 @@ class ProjectIndicatorsServiceTest {
         assertEquals(LocalDateTime.of(2026, 12, 31, 23, 30), labels(result).getLast());
         verify(energyReadingRepository).getIndicators(
                 projectId, saoPaulo(2026, 12, 31, 0, 30).toInstant(), now.toInstant(), "hour");
+    }
+
+    @Test
+    void shouldAggregateCustomerProjectsAndIncludeProjectsWithoutReadingsAsZero() {
+        UUID userId = UUID.randomUUID();
+        UUID firstId = UUID.randomUUID();
+        UUID secondId = UUID.randomUUID();
+        UUID emptyId = UUID.randomUUID();
+        ZonedDateTime now = saoPaulo(2026, 12, 14, 11, 29);
+        LocalDateTime bucketLabel = LocalDateTime.of(2026, 12, 14, 11, 0);
+        LocalDateTime pointLabel = LocalDateTime.of(2026, 12, 14, 10, 29);
+        List<ProjectSummaryDTO> projects = List.of(
+                new ProjectSummaryDTO(firstId, "Projeto 1", ProjectStatus.INSTALLED, null, null, null, null),
+                new ProjectSummaryDTO(secondId, "Projeto 2", ProjectStatus.INSTALLED, null, null, null, null),
+                new ProjectSummaryDTO(emptyId, "Projeto sem leitura", ProjectStatus.INSTALLED, null, null, null, null)
+        );
+        when(projectService.listCustomerProjects(userId)).thenReturn(projects);
+        when(energyReadingRepository.getIndicators(eq(firstId), any(Instant.class), any(Instant.class), eq("hour")))
+                .thenReturn(new ProjectReadingIndicators(true, now.toInstant().minusSeconds(7200),
+                        new BigDecimal("4.00000"), List.of(
+                        new ProjectReadingIndicators.Bucket(bucketLabel, new BigDecimal("4.00000")))));
+        when(energyReadingRepository.getIndicators(eq(secondId), any(Instant.class), any(Instant.class), eq("hour")))
+                .thenReturn(new ProjectReadingIndicators(true, now.toInstant().minusSeconds(3600),
+                        new BigDecimal("5.00000"), List.of(
+                        new ProjectReadingIndicators.Bucket(bucketLabel, new BigDecimal("5.00000")))));
+        when(energyReadingRepository.getIndicators(eq(emptyId), any(Instant.class), any(Instant.class), eq("hour")))
+                .thenReturn(new ProjectReadingIndicators(false, null, BigDecimal.ZERO, List.of()));
+
+        CustomerProjectIndicatorsDTO result = serviceAt(now).getAllProjectIndicators(
+                new AuthenticatedUser(userId, Role.CUSTOMER), PeriodFilter.DAY);
+
+        assertTrue(result.hasData());
+        assertEquals(3, result.projects().size());
+        assertEquals(List.of(firstId, secondId, emptyId),
+                result.projects().stream().map(CustomerProjectIndicatorsDTO.Project::id).toList());
+        assertEquals(List.of("Projeto 1", "Projeto 2", "Projeto sem leitura"),
+                result.projects().stream().map(CustomerProjectIndicatorsDTO.Project::name).toList());
+        assertEquals(now.toInstant().minusSeconds(3600), result.lastUpdatedAt().toInstant());
+        assertEquals(new BigDecimal("9.00"), result.energy().kwh());
+        assertEquals(new BigDecimal("6.84"), result.savings().amountBrl());
+        assertEquals(new BigDecimal("6.84"), result.savings().accumulatedBrl());
+        assertEquals(new BigDecimal("0.81"), result.environmental().co2AvoidedKg());
+        assertEquals(new BigDecimal("1.53"), result.environmental().treesEquivalent());
+        CustomerProjectIndicatorsDTO.Series point = result.energy().series().stream()
+                .filter(item -> item.label().equals(pointLabel))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(new BigDecimal("9.00"), point.kwh());
+        verify(projectService).listCustomerProjects(userId);
+    }
+
+    @Test
+    void shouldReturnNoDataWhenCustomerHasNoProjects() {
+        UUID userId = UUID.randomUUID();
+        when(projectService.listCustomerProjects(userId)).thenReturn(List.of());
+
+        CustomerProjectIndicatorsDTO result = serviceAt(saoPaulo(2026, 12, 14, 11, 29))
+                .getAllProjectIndicators(new AuthenticatedUser(userId, Role.CUSTOMER), PeriodFilter.MONTH);
+
+        assertFalse(result.hasData());
+        assertTrue(result.projects().isEmpty());
+        assertTrue(result.energy().series().isEmpty());
+        assertEquals(new BigDecimal("0.00"), result.energy().kwh());
+        assertNull(result.lastUpdatedAt());
+        verifyNoInteractions(energyReadingRepository);
+    }
+
+    @Test
+    void shouldReturnNoDataWhenCustomerProjectsHaveNoReadings() {
+        UUID userId = UUID.randomUUID();
+        UUID projectId = UUID.randomUUID();
+        when(projectService.listCustomerProjects(userId)).thenReturn(List.of(
+                new ProjectSummaryDTO(projectId, "Projeto vazio", ProjectStatus.INSTALLED, null, null, null, null)
+        ));
+        when(energyReadingRepository.getIndicators(eq(projectId), any(Instant.class), any(Instant.class), eq("day")))
+                .thenReturn(new ProjectReadingIndicators(false, null, BigDecimal.ZERO, List.of()));
+
+        CustomerProjectIndicatorsDTO result = serviceAt(saoPaulo(2026, 12, 14, 11, 29))
+                .getAllProjectIndicators(new AuthenticatedUser(userId, Role.CUSTOMER), PeriodFilter.MONTH);
+
+        assertFalse(result.hasData());
+        assertEquals(1, result.projects().size());
+        assertTrue(result.energy().series().isEmpty());
+        assertEquals(new BigDecimal("0.00"), result.energy().kwh());
     }
 }

@@ -1,0 +1,67 @@
+.card {
+  --chart-card-text-muted: #616161;
+  --chart-card-tag-text: #5f5f5f;
+  --chart-card-tag-border: #c2c2c2;
+
+  display: flex;
+  flex-direction: column;
+  padding: 21px 24px 16px;
+  border-radius: 12px;
+  background-color: var(--color-surface-white);
+  font-family: var(--font-family);
+}
+
+.header {
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--chart-card-text-muted);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--chart-card-tag-border);
+  border-radius: 50px;
+  background-color: var(--color-background-gray);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--chart-card-tag-text);
+  white-space: nowrap;
+}
+
+.chart {
+  margin-top: 20px;
+  min-width: 0;
+}
+
+.legend {
+  flex-wrap: wrap;
+  column-gap: 12px;
+  row-gap: 4px;
+  margin-top: 12px;
+  list-style: none;
+}
+
+.legendItem {
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--chart-card-text-muted);
+}
+
+.legendSwatch {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
