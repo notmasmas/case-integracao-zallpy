@@ -106,6 +106,40 @@
   gap: var(--space-16);
 }
 
+.support-ticket-project {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  width: 100%;
+}
+
+.support-ticket-project label {
+  color: var(--color-text-gray-tertiary);
+  font-weight: var(--font-weight-label);
+  font-size: var(--font-size-body-lead);
+}
+
+.support-ticket-project select {
+  padding: 0 var(--space-8);
+  height: 2.5rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-gray);
+  background-color: var(--color-background);
+  color: var(--color-text-gray-primary);
+  font-size: var(--font-size-body-md);
+}
+
+.support-ticket-project select:focus {
+  outline: none;
+  border-color: var(--color-border-gray);
+  box-shadow: 0 0 0 1px var(--color-gray);
+}
+
+.support-ticket-project__status {
+  color: var(--color-text-gray-secondary);
+  font-size: var(--font-size-body);
+}
+
 .support-ticket-title {
   display: flex;
   flex-direction: column;
