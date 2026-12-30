@@ -3,6 +3,7 @@
 /.idea
 /.ai
 node_modules/
+/.env.master
 
 # Servidor local para testes manuais do login
 /backend/src/test/java/com/branch_master/ecovolt360/auth/manual/ManualLoginPostman.java
