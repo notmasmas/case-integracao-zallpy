@@ -75,3 +75,88 @@ Este projeto foi desenvolvido como case integrador pela equipe **Branch Master**
 
 ![Logo Branch Master](https://i.imgur.com/DsOq7mj.png)
 
+## Inicialização
+
+O projeto utiliza uma única instância do PostgreSQL com dois bancos
+de dados independentes:
+
+| Branch | Banco de dados | Arquivo de configuração |
+|--------|----------------|-------------------------|
+| develop | test | .env |
+| master | ecovolt_master | .env.master |
+
+Ambos os bancos utilizam o mesmo volume persistente do Docker.
+
+### Executando a develop
+
+Para iniciar a aplicação no ambiente de desenvolvimento, execute:
+
+```bash
+docker compose up -d --build
+```
+
+O backend utilizará as configurações do arquivo `.env` e se
+conectará ao banco `test`.
+
+### Executando a master
+
+Crie uma cópia do arquivo `.env` com o nome `.env.master`
+e altere a seguinte variável:
+
+```env
+DB_NAME=ecovolt_master
+```
+
+Para iniciar a aplicação, execute:
+
+```bash
+docker compose --env-file .env.master up -d --build
+```
+
+O backend utilizará o banco `ecovolt_master`.
+
+### Inicialização dos bancos de dados
+
+Na primeira inicialização do PostgreSQL, os dois bancos são
+criados automaticamente:
+
+- `test`: criado pela configuração padrão do PostgreSQL.
+- `ecovolt_master`: criado pelo script `docker/postgres/init.sql`.
+
+Caso o desenvolvedor já possua um volume inicializado e o banco
+`ecovolt_master` ainda não exista, será necessário criá-lo
+manualmente.
+
+Acesse o PostgreSQL:
+
+```bash
+docker exec -it ecovolt-postgres psql -U test -d postgres
+```
+
+Execute:
+
+```sql
+CREATE DATABASE ecovolt_master;
+```
+
+### Gerenciamento das migrations
+
+O Flyway executa as migrations disponíveis na branch atual
+somente no banco selecionado pela configuração do ambiente.
+
+Cada banco possui seu próprio histórico de migrations,
+armazenado na tabela `flyway_schema_history`.
+
+### Cuidados importantes
+
+- Utilize o arquivo de configuração correspondente à branch
+  que deseja executar.
+- Nunca versione os arquivos `.env` e `.env.master`, pois
+  eles podem conter credenciais.
+- Evite executar `docker compose down -v`, pois esse comando
+  remove o volume persistente e os dados dos dois bancos.
+- A recriação do container, sem a exclusão do volume,
+  preserva os bancos existentes.
+- A utilização de `--env-file` configura o Docker Compose,
+  mas não altera automaticamente as variáveis de ambiente
+  ao executar o backend diretamente pela IDE.
