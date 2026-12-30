@@ -10,9 +10,13 @@ All commands run from `frontend/`:
 - `npm run build` — type-check (`tsc -b`) then production build via Vite
 - `npm run lint` — run oxlint (config in `.oxlintrc.json`)
 - `npm run test:registration` — run registration masking and validation tests
+- `npm run test:e2e` — run the Playwright end-to-end tests (Chromium; run `npx playwright install chromium` once)
+- `npm run test:e2e:ui` — open the Playwright UI mode (Pick locator, timeline, traces)
 - `npm run preview` — preview the production build
 
 The registration validation tests use Node's built-in test runner.
+
+The E2E tests live in `tests/e2e/` (guide in `tests/e2e/README.md`). `playwright.config.ts` starts its own Vite server on port 5199 with `VITE_API_URL` pointing at an origin where nothing listens, so the backend is never needed: every API call must be simulated with `mockApi` (`tests/e2e/support/mockApi.ts`), and any call without a matching `api.on(method, path)` fails the test. Locate elements by role, label or visible text (`getByRole`, `getByLabel`, `getByText` with `exact: true`), never by Chakra/BEM classes or fixed waits, and use `paths`/`homePath` from `src/routes/routes.ts` for URLs.
 
 ## Architecture
 
