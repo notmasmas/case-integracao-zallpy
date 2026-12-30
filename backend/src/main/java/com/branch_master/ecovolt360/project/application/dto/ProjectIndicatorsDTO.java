@@ -35,7 +35,14 @@ public record ProjectIndicatorsDTO(
             BigDecimal amountBrl,
             BigDecimal accumulatedBrl,
             BigDecimal tariffBrlPerKwh,
-            boolean estimated
+            boolean estimated,
+            /** Economia de cada barra de energy.series (mesmos labels), em R$. */
+            List<SavingsSeries> series
+    ) {}
+
+    public record SavingsSeries(
+            LocalDateTime label,
+            BigDecimal amountBrl
     ) {}
 
     public record Environmental(

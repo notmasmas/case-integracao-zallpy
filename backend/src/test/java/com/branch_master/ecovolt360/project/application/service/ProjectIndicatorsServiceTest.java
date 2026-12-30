@@ -79,6 +79,11 @@ class ProjectIndicatorsServiceTest {
         assertEquals(new BigDecimal("2.35"), result.energy().kwh());
         assertEquals(new BigDecimal("1.78"), result.savings().amountBrl());
         assertEquals(new BigDecimal("7.59"), result.savings().accumulatedBrl());
+        assertEquals(labels(result), result.savings().series().stream()
+                .map(ProjectIndicatorsDTO.SavingsSeries::label).toList());
+        // 2,345 kWh × 0,759 = 1,779855 → 1,78 (mesma regra do amountBrl).
+        assertEquals(new BigDecimal("1.78"), result.savings().series().getLast().amountBrl());
+        assertEquals(new BigDecimal("0.00"), result.savings().series().getFirst().amountBrl());
         assertEquals(new BigDecimal("0.21"), result.environmental().co2AvoidedKg());
         assertNotNull(result.lastUpdatedAt());
         assertEquals(lastUpdated, result.lastUpdatedAt().toInstant());
@@ -102,6 +107,7 @@ class ProjectIndicatorsServiceTest {
         assertEquals(new BigDecimal("0.00"), result.energy().kwh());
         assertEquals(new BigDecimal("0.00"), result.savings().amountBrl());
         assertEquals(new BigDecimal("0.00"), result.savings().accumulatedBrl());
+        assertTrue(result.savings().series().isEmpty());
         assertEquals(new BigDecimal("0.00"), result.environmental().co2AvoidedKg());
     }
 
@@ -325,6 +331,13 @@ class ProjectIndicatorsServiceTest {
                 .findFirst()
                 .orElseThrow();
         assertEquals(new BigDecimal("9.00"), point.kwh());
+        // Projeto 1: 4 × 0,759 = 3,04; Projeto 2: 5 × 0,759 = 3,80 (3,795); sem leitura: 0.
+        ProjectIndicatorsDTO.SavingsSeries savingsPoint = result.savings().series().stream()
+                .filter(item -> item.label().equals(pointLabel))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(new BigDecimal("6.84"), savingsPoint.amountBrl());
+        assertEquals(result.energy().series().size(), result.savings().series().size());
         verify(projectService).listCustomerProjects(userId);
     }
 

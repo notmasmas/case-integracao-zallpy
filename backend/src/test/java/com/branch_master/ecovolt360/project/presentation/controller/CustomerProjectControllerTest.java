@@ -188,7 +188,9 @@ class CustomerProjectControllerTest {
                         List.of(new ProjectIndicatorsDTO.Series(
                                 java.time.LocalDateTime.of(2026, 11, 2, 0, 0), new BigDecimal("3.00")))),
                 new ProjectIndicatorsDTO.Savings(new BigDecimal("2.28"), new BigDecimal("4.00"),
-                        new BigDecimal("0.759"), true),
+                        new BigDecimal("0.759"), true,
+                        List.of(new ProjectIndicatorsDTO.SavingsSeries(
+                                java.time.LocalDateTime.of(2026, 11, 2, 0, 0), new BigDecimal("2.28")))),
                 new ProjectIndicatorsDTO.Environmental(new BigDecimal("0.27"), new BigDecimal("0.51"),
                         new BigDecimal("0.09"), true)
         );
@@ -197,7 +199,9 @@ class CustomerProjectControllerTest {
         mockMvc.perform(get("/projects/{projectId}/indicators", projectId).param("period", "MONTH"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.period").value("MONTH"))
-                .andExpect(jsonPath("$.savings.accumulatedBrl").value(4.00));
+                .andExpect(jsonPath("$.savings.accumulatedBrl").value(4.00))
+                .andExpect(jsonPath("$.savings.series[0].label").value("2026-11-02T00:00:00"))
+                .andExpect(jsonPath("$.savings.series[0].amountBrl").value(2.28));
 
         org.mockito.InOrder order = inOrder(projectService, projectIndicatorsService);
         order.verify(projectService).assertCustomerOwnsProject(userId, projectId);
@@ -255,7 +259,9 @@ class CustomerProjectControllerTest {
                         List.of(new CustomerProjectIndicatorsDTO.Series(
                                 java.time.LocalDateTime.of(2026, 11, 2, 0, 0), new BigDecimal("4.00")))),
                 new ProjectIndicatorsDTO.Savings(
-                        new BigDecimal("3.04"), new BigDecimal("3.04"), new BigDecimal("0.759"), true),
+                        new BigDecimal("3.04"), new BigDecimal("3.04"), new BigDecimal("0.759"), true,
+                        List.of(new ProjectIndicatorsDTO.SavingsSeries(
+                                java.time.LocalDateTime.of(2026, 11, 2, 0, 0), new BigDecimal("3.04")))),
                 new ProjectIndicatorsDTO.Environmental(
                         new BigDecimal("0.36"), new BigDecimal("0.68"), new BigDecimal("0.09"), true)
         );

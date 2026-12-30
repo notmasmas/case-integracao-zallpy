@@ -135,7 +135,7 @@ class CustomerProjectIndicatorsSecurityTest {
                 new CustomerProjectIndicatorsDTO.Energy(
                         new BigDecimal("0.00"), ProjectIndicatorsDTO.EnergyUnit.DAY, List.of()),
                 new ProjectIndicatorsDTO.Savings(
-                        new BigDecimal("0.00"), new BigDecimal("0.00"), new BigDecimal("0.759"), true),
+                        new BigDecimal("0.00"), new BigDecimal("0.00"), new BigDecimal("0.759"), true, List.of()),
                 new ProjectIndicatorsDTO.Environmental(
                         new BigDecimal("0.00"), new BigDecimal("0.00"), new BigDecimal("0.09"), true)
         );

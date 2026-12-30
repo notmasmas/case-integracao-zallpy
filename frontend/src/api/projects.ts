@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import api from "./api";
 
@@ -79,6 +79,8 @@ export type ProjectIndicators = {
     accumulatedBrl: number;
     tariffBrlPerKwh: number;
     estimated: boolean;
+    /** Economia de cada barra de energy.series (mesmos labels), em R$, calculada no back. */
+    series: { label: string; amountBrl: number }[];
   };
   environmental: {
     co2AvoidedKg: number;
@@ -114,7 +116,11 @@ export function useProjectIndicators(
     indicators: null,
     error: null,
   });
-  const key = projectId ? `${projectId}:${period}` : null;
+  // Incrementado por refetch(): muda a key, então a consulta se repete e,
+  // até a resposta chegar, loading volta a true e o erro anterior some.
+  const [attempt, setAttempt] = useState(0);
+  const key = projectId ? `${projectId}:${period}:${attempt}` : null;
+  const refetch = useCallback(() => setAttempt((current) => current + 1), []);
 
   useEffect(() => {
     if (!projectId || !key) {
@@ -153,6 +159,7 @@ export function useProjectIndicators(
     indicators: isCurrent ? state.indicators : null,
     error: isCurrent ? state.error : null,
     loading: key !== null && !isCurrent,
+    refetch,
   };
 }
 

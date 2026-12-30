@@ -9,6 +9,12 @@
   width: 100%;
 }
 
+.section {
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+}
+
 .status {
   font-family: var(--font-family);
   font-size: 14px;

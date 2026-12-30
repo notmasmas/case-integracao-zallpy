@@ -78,6 +78,24 @@ function tooltipLabel(parts: LabelParts, unit: EnergyUnit): string {
   }
 }
 
+/**
+ * Rótulos de um label da API para gráficos que mostram todas as barras no eixo
+ * (ex. barras horizontais da economia): curto para o eixo e completo para o tooltip.
+ */
+export function bucketLabels(label: string, unit: EnergyUnit): { short: string; full: string } {
+  const parts = parseLabel(label);
+  if (!parts) {
+    return { short: label, full: label };
+  }
+  const short =
+    unit === "HOUR"
+      ? `${pad(parts.hour)}h`
+      : unit === "MONTH"
+        ? axisLabel(parts, unit, 0)
+        : `${pad(parts.day)}/${pad(parts.month)}`;
+  return { short, full: tooltipLabel(parts, unit) };
+}
+
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /**
