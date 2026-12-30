@@ -74,7 +74,7 @@ function SavingsChart({ rows, series, unit, legendLabel, currentLabel }: Savings
             <YAxis
               type="category"
               dataKey="key"
-              width={48}
+              width="auto"
               interval={0}
               axisLine={false}
               tickLine={false}
