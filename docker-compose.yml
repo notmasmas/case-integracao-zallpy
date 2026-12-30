@@ -5,7 +5,7 @@ services:
     container_name: ecovolt-postgres
 
     environment:
-      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_DB: test
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
 
@@ -61,3 +61,5 @@ services:
 
 volumes:
   postgres_data:
+    external: true
+    name: case-integracao-zallpy_postgres_data
